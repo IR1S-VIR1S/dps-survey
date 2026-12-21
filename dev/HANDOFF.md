@@ -1,5 +1,12 @@
 # HANDOFF: PG survey repository
 
+## 21 Dec 2026: version 2.1 (script), automatic updates
+- PI's standing rule: updates install themselves; no visit to the Sheet. An hourly clock trigger calls the Loader's doGet with a clock event (triggerUid); the installed script fetches script/DPS_Survey.gs from raw.githubusercontent, installs it only if its VERSION is higher, it starts and exports setupQuiet; writes the Loader's own storage (CODE_*, PREV_* for undo, MENU_ITEMS, MENU_NAME, INSTALLED); runs setupQuiet (setup with no pop-ups) and puts the old version back if that throws. LOG and Dashboard record each install with its RELEASE_NOTE.
+- Menu: "PI: automatic updates on or off" (default ON). No Loader change.
+- Needs two manifest lines once: drive (export, erase) and script.scriptapp (the clock). Without the second, Dashboard and set-up say NOT RUNNING.
+- Not signed: whoever can push to this repository controls the workbook script. Every later change must bump VERSION and RELEASE_NOTE or it will not install.
+- Tests: run.js 153/153 (24 for automatic updates: same, higher, lower, broken, 404, GitHub down, failed set-up rolled back, no pop-up, data untouched, OFF/ON, non-PI refused, missing permission). e2e 78/78. Page build 30e0816bb085.
+
 ## 21 Dec 2026: version 2.0 (script), Screen Time Survey (STS)
 Replaces the dual-practice survey (1.0, no data) for the MHPE screen time study; see STUDY-SPEC.md.
 

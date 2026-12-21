@@ -2,7 +2,7 @@
 // DPS_Survey.gs, so this page and the workbook can never disagree. A link with &pilot=1 marks answers as pilot. Answers stay on this phone only until they are
 // sent; nothing is kept after a successful send except a mark that this phone has answered.
 'use strict';
-const BUILD_ID = '5e9c4c510fe1';
+const BUILD_ID = '30e0816bb085';
 
 // ---------------------------------------------------------------- storage (every key starts with sts-; dps- keys of the old survey are ignored)
 const LS = {

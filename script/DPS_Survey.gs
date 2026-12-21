@@ -12,7 +12,7 @@
  */
 
 const CFG = {
-  VERSION: '2.0',
+  VERSION: '2.1',
   SCHEMA_VER: 2,
   MENU: 'Screen Time Survey',
   SYSTEM: 'STS',
@@ -250,13 +250,14 @@ const MENU_ITEMS = [
   ['PI: export (SPSS and Excel)', 'menuExport'],
   ['PI: open or close the survey', 'menuLive'],
   ['PI: name register on or off', 'menuNames'],
-  ['PI: erase all test responses', 'menuErase']
+  ['PI: erase all test responses', 'menuErase'],
+  ['PI: automatic updates on or off', 'menuAuto']
 ];
-const RELEASE_NOTE = 'Version 2.0 replaces the dual-practice survey with the screen time study: 1-month screening question, consent with name and mobile number, Sections 1 to 5 of the revised Annexure A, pilot link, factor sums and means, flags for fast and repeat responses, dashboard by department and PGY, SPSS and Excel export.';
+const RELEASE_NOTE = 'Version 2.1: updates now install themselves every hour (switch in the menu); the Dashboard shows the script version. Version 2.0 replaced the dual-practice survey with the screen time study: 1-month screening question, consent with name and mobile number, Sections 1 to 5 of the revised Annexure A, pilot link, factor sums and means, flags for fast and repeat responses, dashboard by department and PGY, SPSS and Excel export.';
 function exports_() {
   return { VERSION: CFG.VERSION, RELEASE_NOTE: RELEASE_NOTE, SCHEMA_VER: CFG.SCHEMA_VER, MENU: CFG.MENU, MENU_ITEMS: MENU_ITEMS,
-    setup: setup, doPost: doPost, doGet: doGet, menuRefresh: menuRefresh, menuLink: menuLink, menuExport: menuExport,
-    menuLive: menuLive, menuNames: menuNames, menuErase: menuErase, onOpen: onOpen };
+    setup: setup, setupQuiet: setupQuiet, doPost: doPost, doGet: doGet, menuRefresh: menuRefresh, menuLink: menuLink, menuExport: menuExport,
+    menuLive: menuLive, menuNames: menuNames, menuErase: menuErase, menuAuto: menuAuto, onOpen: onOpen };
 }
 
 function props_() { return PropertiesService.getScriptProperties(); }
@@ -350,7 +351,19 @@ function setup() {
   var P = props_(), ui = ui_(), me = me_();
   var pi = (P.getProperty('PI_EMAIL') || '').toLowerCase();
   if (pi && me && pi !== me) { ui.alert('Not allowed', 'This workbook belongs to ' + pi + '. Only that account can run setup.', ui.ButtonSet.OK); return; }
-  if (!pi && me) P.setProperty('PI_EMAIL', me);
+  var r = setupCore_();
+  var deployed = !!deploymentId_();
+  ui.alert('Set up complete', 'Version ' + CFG.VERSION + (isTest_() ? ' (TEST copy)' : '') + ': ' + CFG.SHORT + '.\n\nSurvey: ' + (on_('LIVE') ? 'OPEN' : 'CLOSED') + '\nName register: ' + (on_('NAMES') ? 'ON' : 'OFF') +
+    '\nAutomatic updates: ' + autoText_() +
+    (r.moved ? '\n\nThe dual-practice survey has been replaced (' + r.moved + ').' : '') +
+    (deployed ? '\n\nNothing else is needed: the survey link is unchanged. "' + CFG.MENU + ' > PI: survey and pilot links, QR posters" shows both links.'
+      : '\n\nNext: Deploy > New deployment > Web app (Execute as Me, Anyone), then "' + CFG.MENU + ' > PI: survey and pilot links, QR posters".'), ui.ButtonSet.OK);
+}
+// The same set-up with no pop-ups: run by an automatic update (no one is at the screen).
+function setupQuiet() { return setupCore_(); }
+function setupCore_() {
+  var P = props_(), me = me_();
+  if (!P.getProperty('PI_EMAIL') && me) P.setProperty('PI_EMAIL', me);
   var ss = ss_();
   ss.setSpreadsheetTimeZone(TZ);
   var moved = fromDps_(ss, P);
@@ -377,18 +390,20 @@ function setup() {
   if (P.getProperty('LIVE') === null) P.setProperty('LIVE', 'on');
   if (P.getProperty('NAMES') === null) P.setProperty('NAMES', 'on');
   P.setProperties({ SCHEMA_VER: String(CFG.SCHEMA_VER), VERSION: CFG.VERSION, SYSTEM: CFG.SYSTEM });
+  if (P.getProperty('AUTO_UPDATE') === null) P.setProperty('AUTO_UPDATE', 'on');
+  autoTrigger_();
   refresh_();
   log_('setup', 'version ' + CFG.VERSION + (moved ? '; dual-practice survey replaced, ' + moved : ''));
-  var deployed = !!deploymentId_();
-  ui.alert('Set up complete', 'Version ' + CFG.VERSION + (isTest_() ? ' (TEST copy)' : '') + ': ' + CFG.SHORT + '.\n\nSurvey: ' + (on_('LIVE') ? 'OPEN' : 'CLOSED') + '\nName register: ' + (on_('NAMES') ? 'ON' : 'OFF') +
-    (moved ? '\n\nThe dual-practice survey has been replaced (' + moved + ').' : '') +
-    (deployed ? '\n\nNothing else is needed: the survey link is unchanged. "' + CFG.MENU + ' > PI: survey and pilot links, QR posters" shows both links.'
-      : '\n\nNext: Deploy > New deployment > Web app (Execute as Me, Anyone), then "' + CFG.MENU + ' > PI: survey and pilot links, QR posters".'), ui.ButtonSet.OK);
+  return { moved: moved };
 }
 
 // ---------------------------------------------------------------- the survey page talks to these
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
-function doGet() { return json_({ ok: true, system: CFG.SYSTEM, version: CFG.VERSION }); }
+// The hourly clock calls doGet too (the Loader's only free entry point); a clock event carries triggerUid.
+function doGet(e) {
+  if (e && e.triggerUid) { autoUpdate_(false); return null; }
+  return json_({ ok: true, system: CFG.SYSTEM, version: CFG.VERSION });
+}
 function doPost(e) {
   var req;
   try { req = JSON.parse(e && e.postData ? e.postData.contents : ''); } catch (err) { return json_({ ok: false, code: 'bad', error: 'Bad request.' }); }
@@ -473,6 +488,8 @@ function refresh_() {
     ['Updated', now_(), ''],
     ['Survey', on_('LIVE') ? 'OPEN' : 'CLOSED', ''],
     ['Name register', on_('NAMES') ? 'ON' + (props_().getProperty('ETHICS_REF') ? ' (' + props_().getProperty('ETHICS_REF') + ')' : '') : 'OFF', ''],
+    ['Workbook script', 'version ' + CFG.VERSION, props_().getProperty('AUTO_LAST') || ''],
+    ['Automatic updates', autoText_(), ''],
     ['', '', ''],
     ['Responses received (main + pilot)', n + ' of ' + CFG.TARGET, pct_(n, CFG.TARGET)],
     ['  through the main link', n - pilot, ''],
@@ -634,6 +651,93 @@ function menuExport() {
   folder.createFile(x.xlsx);
   log_('export', x.n + ' responses');
   ui_().alert('Export ready', x.n + ' responses exported, with no names or mobile numbers.\n\nIn Google Drive, folder "' + folder.getName() + '":\n- STS_data.csv\n- STS_syntax.sps (open in SPSS, change the CD folder, Run All)\n- STS_codebook.csv\n- STS_data.xlsx (Excel: responses and codebook)', ui_().ButtonSet.OK);
+}
+
+// ---------------------------------------------------------------- automatic updates
+// Every hour the workbook fetches the published script. A version that is higher, starts, and sets up without an
+// error replaces the running one in the Loader's own storage (the running copy is kept for "PI: undo last update").
+// If set-up fails, the old version is put back. Each install is written to LOG and shown on the Dashboard.
+const UPDATE_URL = 'https://raw.githubusercontent.com/IR1S-VIR1S/dps-survey/main/script/DPS_Survey.gs';
+const CHUNK_ = 7000;                                    // the Loader's piece size
+function vnum_(v) { return String(v || '0').split('.').map(function (x) { return Number(x) || 0; }); }
+function newer_(a, b) { a = vnum_(a); b = vnum_(b); for (var i = 0; i < Math.max(a.length, b.length); i++) { var x = a[i] || 0, y = b[i] || 0; if (x !== y) return x > y; } return false; }
+function storeCopy_(slot, code) {
+  var P = props_(), old = Number(P.getProperty(slot + '_N') || 0), n = Math.ceil(code.length / CHUNK_), set = {};
+  for (var i = 0; i < n; i++) set[slot + '_' + i] = code.slice(i * CHUNK_, (i + 1) * CHUNK_);
+  set[slot + '_N'] = String(n); set[slot + '_SHA'] = sha_(code);
+  P.setProperties(set);
+  for (var j = n; j < old; j++) P.deleteProperty(slot + '_' + j);
+}
+function readStored_(slot) {
+  var P = props_(), n = Number(P.getProperty(slot + '_N') || 0), code = '';
+  if (!n) return null;
+  for (var i = 0; i < n; i++) code += P.getProperty(slot + '_' + i) || '';
+  return sha_(code) === P.getProperty(slot + '_SHA') ? code : null;
+}
+function autoText_() {
+  var P = props_();
+  if (P.getProperty('AUTO_UPDATE') === 'off') return 'OFF (install by hand: PI: install update)';
+  if (P.getProperty('AUTO_TRIGGER_ERR')) return 'NOT RUNNING: add the script.scriptapp line to appsscript.json, then PI: set up or repair';
+  return 'ON (checked every hour)';
+}
+// Makes sure exactly one hourly clock exists while automatic updates are on, and none while off.
+function autoTrigger_() {
+  var P = props_(), want = P.getProperty('AUTO_UPDATE') !== 'off';
+  try {
+    var mine = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'doGet'; });
+    if (!want) mine.forEach(function (t) { ScriptApp.deleteTrigger(t); });
+    else { mine.slice(1).forEach(function (t) { ScriptApp.deleteTrigger(t); }); if (!mine.length) ScriptApp.newTrigger('doGet').timeBased().everyHours(1).create(); }
+    P.deleteProperty('AUTO_TRIGGER_ERR');
+  } catch (e) { P.setProperty('AUTO_TRIGGER_ERR', String(e && e.message || e).slice(0, 200)); }
+}
+// Returns { status: off | busy | unreachable | broken | current | noloader | installed | failed, version, note }.
+function autoUpdate_(manual) {
+  var P = props_();
+  if (!manual && P.getProperty('AUTO_UPDATE') === 'off') return { status: 'off' };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return { status: 'busy' };
+  try {
+    var code, ex;
+    try {
+      var r = UrlFetchApp.fetch(UPDATE_URL + '?t=' + Date.now(), { muteHttpExceptions: true });
+      if (r.getResponseCode() !== 200) return { status: 'unreachable', note: 'GitHub answered ' + r.getResponseCode() };
+      code = r.getContentText();
+    } catch (e) { return { status: 'unreachable', note: String(e && e.message || e) }; }
+    try {
+      ex = new Function(code + '\n;return exports_();')();
+      ['setup', 'setupQuiet', 'doPost', 'doGet'].forEach(function (k) { if (typeof ex[k] !== 'function') throw new Error('it lacks ' + k); });
+    } catch (e) { log_('automatic update refused', 'the published script does not start: ' + String(e && e.message || e).slice(0, 150)); return { status: 'broken' }; }
+    if (!newer_(ex.VERSION, CFG.VERSION)) return { status: 'current', version: CFG.VERSION };
+    var cur = readStored_('CODE');
+    if (!cur) return { status: 'noloader' };
+    var before = { CODE_SHA: P.getProperty('CODE_SHA'), MENU_ITEMS: P.getProperty('MENU_ITEMS'), MENU_NAME: P.getProperty('MENU_NAME'), INSTALLED: P.getProperty('INSTALLED'), AUTO_LAST: P.getProperty('AUTO_LAST') };
+    var when = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm');
+    storeCopy_('PREV', cur);
+    storeCopy_('CODE', code);
+    P.setProperties({ CODE_SHA: sha_(code), MENU_ITEMS: JSON.stringify((ex.MENU_ITEMS || []).slice(0, 12)), MENU_NAME: ex.MENU || CFG.MENU,
+      INSTALLED: 'version ' + ex.VERSION + (ex.RELEASE_NOTE ? ': ' + ex.RELEASE_NOTE : '') + ' (' + when + ', automatic)',
+      AUTO_LAST: 'updated automatically to ' + ex.VERSION + ' on ' + when });
+    try { ex.setupQuiet(); }
+    catch (e) {
+      storeCopy_('CODE', cur);
+      Object.keys(before).forEach(function (k) { if (before[k] === null) P.deleteProperty(k); else P.setProperty(k, before[k]); });
+      log_('automatic update undone', 'version ' + ex.VERSION + ' stopped during set-up: ' + String(e && e.message || e).slice(0, 150) + '; version ' + CFG.VERSION + ' kept');
+      return { status: 'failed', version: ex.VERSION };
+    }
+    log_('automatic update', 'version ' + CFG.VERSION + ' -> ' + ex.VERSION + (ex.RELEASE_NOTE ? ': ' + String(ex.RELEASE_NOTE).slice(0, 300) : ''));
+    return { status: 'installed', version: ex.VERSION, note: ex.RELEASE_NOTE || '' };
+  } finally { lock.releaseLock(); }
+}
+function menuAuto() {
+  if (!piOnly_()) return;
+  var ui = ui_(), P = props_(), on = P.getProperty('AUTO_UPDATE') !== 'off';
+  if (ui.alert(on ? 'Turn automatic updates OFF?' : 'Turn automatic updates ON?', on ? 'New versions will then wait until you use "PI: install update".'
+    : 'The workbook will check every hour and install a new version by itself (you can undo it from the menu).', ui.ButtonSet.OK_CANCEL) !== ui.Button.OK) return;
+  P.setProperty('AUTO_UPDATE', on ? 'off' : 'on');
+  autoTrigger_();
+  log_('automatic updates ' + (on ? 'off' : 'on'), '');
+  refresh_();
+  ui.alert('Done', 'Automatic updates: ' + autoText_(), ui.ButtonSet.OK);
 }
 
 // ---------------------------------------------------------------- erase test responses

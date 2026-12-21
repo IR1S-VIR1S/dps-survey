@@ -100,7 +100,7 @@ const call = (o) => { ctx.__b = JSON.stringify(o); return JSON.parse(G('doPost({
 const rid = (n) => 'a' + String(n).padStart(15, '0');
 const dev = (n) => 'b' + String(n).padStart(31, '0');
 const rows = (n, b) => { const sh = (b || book).getSheetByName(n); const v = sh.getDataRange().getValues(); return v.slice(1).filter((r) => r.some((x) => x !== '')).map((r) => Object.fromEntries(v[0].map((k, i) => [k, r[i]]))); };
-eq(call({ op: 'hello' }), { ok: true, system: 'STS', version: '2.0', live: true, names: true, test: true }, 'hello reports open, names on, TEST copy');
+eq(call({ op: 'hello' }), { ok: true, system: 'STS', version: G('CFG.VERSION'), live: true, names: true, test: true }, 'hello reports open, names on, TEST copy');
 eq(call({ x: 1 }).code, 'bad', 'unknown request refused');
 let r1 = call({ op: 'submit', rid: rid(1), dev: dev(1), a: full(), secs: 540, build: 'abc' });
 eq([r1.ok, r1.id], [true, 'STS-0001'], 'first response numbered STS-0001');
@@ -250,7 +250,8 @@ function oldWorkbook(name, withRows) {
   ok(/version 1\.0/.test(S.props.INSTALLED), 'starting point: the dual-practice survey 1.0 installed');
   S.web.github = CODE;
   S.ui.alerts.length = 0; LG('menuInstallUpdate()');
-  ok(S.ui.alerts.some((a) => /Install update/.test(a.title) && /version 2\.0: Version 2\.0 replaces the dual-practice survey/.test(a.msg)), 'install shows version 2.0 and the release note');
+  const VER = /VERSION: '([\d.]+)'/.exec(CODE)[1];
+  ok(S.ui.alerts.some((a) => /Install update/.test(a.title) && a.msg.includes('version ' + VER + ': Version ' + VER)), 'install shows the version and the release note');
   ok(S.ui.alerts.some((a) => /Set up complete/.test(a.title) && /Nothing else is needed/.test(a.msg)), 'install runs setup and says nothing else is needed (link unchanged)');
   eq(JSON.parse(S.props.MENU_ITEMS).map((x) => x[0]), J('MENU_ITEMS').map((x) => x[0]), 'menu rebuilt from the new version');
   eq(S.props.MENU_NAME, 'Screen Time Survey', 'menu renamed');
@@ -260,9 +261,60 @@ function oldWorkbook(name, withRows) {
   eq(JSON.parse(LG('doPost({postData:{contents:__b}})').getContent()).system, 'STS', 'the same web app address now answers as the screen time survey');
   S.ui.alerts.length = 0; LG('menuInstallUpdate()'); ok(/Already up to date/.test(S.ui.alerts.pop().title), 'second install: already up to date');
   S.web.github = 'function broken( {';
-  S.ui.alerts.length = 0; LG('menuInstallUpdate()'); ok(/Update not installed/.test(S.ui.alerts[0].title) && /version 2\.0/.test(S.props.INSTALLED), 'a broken file changes nothing');
+  S.ui.alerts.length = 0; LG('menuInstallUpdate()'); ok(/Update not installed/.test(S.ui.alerts[0].title) && S.props.INSTALLED.includes('version ' + VER), 'a broken file changes nothing');
   S.user = 'other@x.org'; S.web.github = CODE; S.ui.alerts.length = 0; LG('menuInstallUpdate()'); ok(/Not allowed/.test(S.ui.alerts[0].title), 'only the PI can install'); S.user = PI;
   S.ui.alerts.length = 0; LG('m2()'); ok(/Dashboard updated/.test(S.ui.alerts.pop().title), 'menu slot runs the installed function');
+
+  // ---------------------------------------------------------------- 7. automatic updates (hourly clock calls doGet)
+  const clocks = () => S.triggers.filter((t) => t.fn === 'doGet' && t.kind === 'clock');
+  eq([clocks().length, clocks()[0] && clocks()[0].hours, S.props.AUTO_UPDATE], [1, 1, 'on'], 'install sets one hourly clock; automatic updates ON by default');
+  LG('m1()'); S.ui.alerts.length = 0; eq(clocks().length, 1, 'set-up again does not add a second clock');
+  const tick = () => { LG('IMPL_ = null'); const n = S.web.calls.length; const r = LG("doGet({triggerUid: 'clock1'})"); LG('IMPL_ = null'); return { r, fetched: S.web.calls.length - n }; };
+  const shaNow = () => S.props.CODE_SHA, respN = () => lb.getSheetByName('RESPONSES').getLastRow(), logs = () => rows2('LOG');
+  const rows2 = (n) => { const v = lb.getSheetByName(n).getDataRange().getValues(); return v.slice(1).map((r) => Object.fromEntries(v[0].map((k, i) => [k, r[i]]))); };
+  lctx.__b = JSON.stringify({ op: 'submit', rid: 'c'.repeat(16), dev: 'd'.repeat(32), secs: 500, a: { elig_month: 1, con_read: 1, con_agree: 1, con_withdraw: 1, con_publish: 1, p_name: 'Auto Test', p_phone: '03001112223', age: 30, gender: 1, marital: 1, program: 1, dept: 1, pgy: 1,
+    cl1: 3, cl2: 3, cl3: 3, cl4: 3, cl5: 3, cl6: 3, cl7: 3, cl8: 3, cl9: 3, cl10: 3, cl11: 3, cl12: 3, cl13: 3, cl14: 3, ts1: 3, ts2: 3, ts3: 3, ts4: 3, ts5: 3, ts6: 3, ts7: 3, q1_total: 1, q2_nonacad: 1, q3_acad: 1, q4_bed: 1, q5a_dev_acad: 1, q5b_dev_total: 2, s5_study: 1, s5_phys: 1, s5_social: 1, s5_creative: 1, s5_other: 1 } });
+  eq(JSON.parse(LG('doPost({postData:{contents:__b}})').getContent()).ok, true, 'a response saved before the updates');
+  const n0 = respN(), sha0 = shaNow();
+  S.web.github = CODE; S.ui.alerts.length = 0;
+  let t = tick();
+  ok(t.fetched === 1 && shaNow() === sha0 && S.ui.alerts.length === 0, 'same version on GitHub: one quiet check, nothing installed');
+  lctx.__b = JSON.stringify({ op: 'hello' });
+  const bump = (v, extra) => CODE.replace("VERSION: '" + VER + "'", "VERSION: '" + v + "'").replace("const RELEASE_NOTE = '", "const RELEASE_NOTE = 'Version " + v + ": test change. ") + (extra || '');
+  S.web.github = bump('9.1');
+  t = tick();
+  ok(shaNow() !== sha0 && /version 9\.1: Version 9\.1: test change.*automatic/.test(S.props.INSTALLED) && S.ui.alerts.length === 0, 'a higher version installs itself with no pop-up');
+  eq(JSON.parse(LG('doPost({postData:{contents:__b}})').getContent()).version, '9.1', 'the survey now answers as the new version');
+  ok(S.props.PREV_SHA === sha0, 'the old version is kept for "PI: undo last update"');
+  ok(logs().some((r) => r.event === 'automatic update' && /-> 9\.1: Version 9\.1: test change/.test(r.detail)), 'the install and its changes are written to LOG');
+  ok(/updated automatically to 9\.1/.test(lb.getSheetByName('DASHBOARD').getDataRange().getValues().map((r) => r.join(' | ')).join('\n')), 'the Dashboard shows the automatic update');
+  eq(respN(), n0, 'responses untouched by the update');
+  eq(clocks().length, 1, 'still one clock after the update');
+  const sha1 = shaNow();
+  S.web.github = bump('2.0'); tick(); ok(shaNow() === sha1, 'a lower version is never installed');
+  S.web.github = 'function broken( {'; tick(); ok(shaNow() === sha1 && logs().some((r) => r.event === 'automatic update refused'), 'a broken file is refused and logged');
+  S.web.github = bump('9.2').replace('function setupQuiet() { return setupCore_(); }', "function setupQuiet() { throw new Error('boom'); }");
+  tick();
+  ok(shaNow() === sha1 && S.props.INSTALLED.includes('9.1') && logs().some((r) => r.event === 'automatic update undone' && /boom/.test(r.detail)), 'a version that fails set-up is put back automatically');
+  eq(JSON.parse(LG('doPost({postData:{contents:__b}})').getContent()).version, '9.1', 'the survey keeps answering after a failed update');
+  S.web.githubDown = true; S.web.github = bump('9.3'); tick(); ok(shaNow() === sha1, 'GitHub unreachable: nothing changes'); S.web.githubDown = false;
+  S.web.githubCode = 404; tick(); ok(shaNow() === sha1, 'GitHub 404: nothing changes'); delete S.web.githubCode;
+  ok(/^\{"ok":true,"system":"STS"/.test(LG('doGet({parameter:{}})').getContent()), 'an ordinary visit to the web app still answers');
+  // switch off and on
+  S.ui.alerts.length = 0; LG('IMPL_ = null');
+  const autoSlot = JSON.parse(S.props.MENU_ITEMS).findIndex((x) => x[1] === 'menuAuto') + 1;
+  ok(autoSlot > 0, 'menu has "PI: automatic updates on or off"');
+  LG('m' + autoSlot + '()');
+  eq([S.props.AUTO_UPDATE, clocks().length], ['off', 0], 'switching OFF removes the clock');
+  t = tick(); ok(shaNow() === sha1 && t.fetched === 0, 'while OFF a clock call fetches nothing');
+  S.user = 'other@x.org'; S.ui.alerts.length = 0; LG('m' + autoSlot + '()'); ok(/Not allowed/.test(S.ui.alerts.pop().title) && S.props.AUTO_UPDATE === 'off', 'only the PI can switch it'); S.user = PI;
+  LG('m' + autoSlot + '()'); eq([S.props.AUTO_UPDATE, clocks().length], ['on', 1], 'switching ON makes the clock again');
+  tick(); ok(/9\.3/.test(S.props.INSTALLED), 'and the waiting version installs at the next check');
+  // the clock cannot be made (permission missing)
+  const realNew = M.ScriptApp.newTrigger; M.ScriptApp.newTrigger = () => { throw new Error('Specified permissions are not sufficient to call ScriptApp.newTrigger'); };
+  S.triggers.length = 0; LG('IMPL_ = null'); S.ui.alerts.length = 0; LG('m1()');
+  ok(/Automatic updates: NOT RUNNING/.test(S.ui.alerts.pop().msg) && /NOT RUNNING/.test(lb.getSheetByName('DASHBOARD').getDataRange().getValues().map((r) => r.join(' | ')).join('\n')), 'a missing permission is shown on set-up and the Dashboard');
+  M.ScriptApp.newTrigger = realNew; S.ui.alerts.length = 0; LG('m1()'); ok(/Automatic updates: ON/.test(S.ui.alerts.pop().msg) && clocks().length === 1, 'after the permission is added, set-up makes the clock');
 })();
 
 console.log('\nscript tests: ' + pass + '/' + (pass + fail) + (fail ? '  FAILED' : '  all passed'));
