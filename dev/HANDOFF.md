@@ -1,5 +1,9 @@
 # HANDOFF: PG survey repository
 
+## 21 Dec 2026: Loader 3 (menu "Screen Time Survey") for a brand-new workbook
+- The PI could not find the old workbook, so a new Sheet is set up from scratch: paste Loader.gs and appsscript.json, PI: install update once, then Deploy > New deployment. The old deployment link (if still alive) runs DPS 1.0 and must not be used.
+- run.js 159/159 (adds the brand-new workbook path).
+
 ## 21 Dec 2026: version 2.1 (script), automatic updates
 - PI's standing rule: updates install themselves; no visit to the Sheet. An hourly clock trigger calls the Loader's doGet with a clock event (triggerUid); the installed script fetches script/DPS_Survey.gs from raw.githubusercontent, installs it only if its VERSION is higher, it starts and exports setupQuiet; writes the Loader's own storage (CODE_*, PREV_* for undo, MENU_ITEMS, MENU_NAME, INSTALLED); runs setupQuiet (setup with no pop-ups) and puts the old version back if that throws. LOG and Dashboard record each install with its RELEASE_NOTE.
 - Menu: "PI: automatic updates on or off" (default ON). No Loader change.

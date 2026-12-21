@@ -1,15 +1,16 @@
 /**
- * DP SURVEY LOADER. Paste once into the survey workbook's Apps Script project (Code.gs); never needs changing.
+ * PG SCREEN TIME SURVEY LOADER. Paste once into the survey workbook's Apps Script project (Code.gs); never needs changing.
  *
- * It runs the copy of DPS_Survey.gs that the PI approved. The copy is kept inside this project (in its settings,
- * checked against its SHA-256), so normal use never contacts GitHub. The running code changes only when the PI clicks
- *   DP Survey > PI: install update     (shows what is new; OK installs it and runs setup)
- *   DP Survey > PI: undo last update   (goes back to the copy before)
+ * It runs the copy of DPS_Survey.gs (the screen time survey) that is installed in this project's settings, checked
+ * against its SHA-256. The first copy is installed with
+ *   Screen Time Survey > PI: install update   (shows what is new; OK installs it and runs setup)
+ * After that, new versions install themselves every hour (the menu item "PI: automatic updates on or off" stops this).
+ *   Screen Time Survey > PI: undo last update (goes back to the copy before)
  * The survey link and the web app address are untouched by updates.
  */
-const LOADER_VERSION = '2';
+const LOADER_VERSION = '3';
 const CODE_URL = 'https://raw.githubusercontent.com/IR1S-VIR1S/dps-survey/main/script/DPS_Survey.gs';
-const MENU_NAME_DEFAULT = 'DP Survey';
+const MENU_NAME_DEFAULT = 'Screen Time Survey';
 const SLOTS = 12;                                       // menu items the installed version may use (m1 to m12)
 const CHUNK = 7000;                                     // characters per saved piece (a setting holds about 9 KB)
 

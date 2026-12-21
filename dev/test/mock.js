@@ -377,7 +377,7 @@ const UI = {
     if (buttons === 'YES_NO') return S.ui.yesno.length ? S.ui.yesno.shift() : 'yes';
     return 'ok';
   },
-  createMenu(name) { const m = { items: [], addItem(cap, fn) { m.items.push(fn); return m; }, addSeparator() { return m; }, addToUi() { S.menu = m; } }; return m; }
+  createMenu(name) { const m = { name, items: [], addItem(cap, fn) { m.items.push(fn); return m; }, addSeparator() { return m; }, addToUi() { S.menu = m; } }; return m; }
 };
 const SpreadsheetApp = {
   _active: null,

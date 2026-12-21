@@ -317,5 +317,28 @@ function oldWorkbook(name, withRows) {
   M.ScriptApp.newTrigger = realNew; S.ui.alerts.length = 0; LG('m1()'); ok(/Automatic updates: ON/.test(S.ui.alerts.pop().msg) && clocks().length === 1, 'after the permission is added, set-up makes the clock');
 })();
 
+// ================================================================ 8. a brand-new workbook: paste the Loader, install, deploy
+(function freshBook() {
+  const L = fs.readFileSync(path.join(ROOT, 'script', 'Loader.gs'), 'utf8');
+  clearProps(); M.CacheService._store.clear(); S.triggers.length = 0;
+  const fctx = vm.createContext(services()); S.ctx = fctx; S.run = (c) => vm.runInContext(c, fctx);
+  vm.runInContext(L, fctx, { filename: 'Loader.gs' });
+  const FG = (e) => vm.runInContext(e, fctx);
+  const fb = M.SpreadsheetApp.create('PG Screen Time Survey'); M.SpreadsheetApp._active = fb;
+  S.webAppUrl = null; S.ui.alerts.length = 0;
+  FG('onOpen()');
+  ok(S.menu.name === 'Screen Time Survey' && S.menu.items.join() === 'menuInstallUpdate', 'a new Sheet with only the Loader shows "Screen Time Survey > PI: install update"');
+  S.web = { github: CODE, calls: [] };
+  FG('menuInstallUpdate()');
+  const msgs = S.ui.alerts.map((a) => a.title + ': ' + a.msg).join('\n');
+  ok(/Set up complete/.test(msgs) && /Next: Deploy > New deployment > Web app/.test(msgs) && /Automatic updates: ON/.test(msgs) && !/TEST copy/.test(msgs), 'first install sets up a live (not TEST) workbook and says to deploy');
+  eq(fb.getSheets().map((s) => s.getName()).sort(), ['CODEBOOK', 'DASHBOARD', 'LOG', 'REGISTER', 'RESPONSES', 'SCREENED_OUT'], 'the new Sheet gets the survey tabs');
+  eq([S.props.LIVE, S.props.NAMES, S.props.AUTO_UPDATE, S.props.PI_EMAIL], ['on', 'on', 'on', PI], 'open, names on, automatic updates on, PI recorded');
+  ok(S.triggers.filter((t) => t.fn === 'doGet').length === 1, 'hourly update clock made on first install');
+  S.webAppUrl = 'https://script.google.com/macros/s/AKfycbNEW_deployment_id_987654/exec';
+  S.ui.alerts.length = 0; FG('m3()');
+  ok(/\?d=AKfycbNEW_deployment_id_987654\n/.test(S.ui.alerts.pop().msg), 'after deploying, the links menu gives the new link');
+})();
+
 console.log('\nscript tests: ' + pass + '/' + (pass + fail) + (fail ? '  FAILED' : '  all passed'));
 process.exit(fail ? 1 : 0);
