@@ -1,27 +1,31 @@
 /**
- * DUAL PRACTICE PG SURVEY (DPS). One script for the workbook and the survey page.
+ * SCREEN TIME PG SURVEY (STS). One script for the workbook and the survey page.
+ * (The file keeps its old name, DPS_Survey.gs, so the Loader already pasted in the workbook finds it.)
  *
- * Study: Dual Practice and Its Effects on Clinical Training Quality: a cross-sectional study at a tertiary care
- * hospital in Punjab, Pakistan. PI: Dr Muhammad Irfan Alam. Instrument: Annexure A of the synopsis (MIES items
- * adapted by Zhao et al. 2023), with the PI's decisions of 4 Nov 2026 (see STUDY-SPEC.md).
+ * Study: Academic and Non-Academic Total Screen Time of Postgraduate Trainees and Its Impact on Their Clinical
+ * Training Quality at a Tertiary Care Hospital in Punjab, Pakistan. PI: Dr Muhammad Irfan Alam (MHPE, UHS).
+ * Instrument: Annexure A of the revised synopsis (MIES clinical learning and supervision and job satisfaction
+ * factors, Zhao et al. 2023, as adapted), with the PI's decisions of 21 Dec 2026 (see dev/STUDY-SPEC.md).
  *
  * The block from "const CFG" down to the GOOGLE SERVICES marker is copied into the survey page (logic.js) by
  * dev/build.js, so the page and the workbook check answers with the same code. Keep that block free of Google calls.
  */
 
 const CFG = {
-  VERSION: '1.0',
-  SCHEMA_VER: 1,
-  MENU: 'DP Survey',
-  SYSTEM: 'DPS',
-  ID_PREFIX: 'DPS-',
+  VERSION: '2.0',
+  SCHEMA_VER: 2,
+  MENU: 'Screen Time Survey',
+  SYSTEM: 'STS',
+  ID_PREFIX: 'STS-',
   ID_DIGITS: 4,
-  TARGET: 244,
+  TARGET: 157,
   AGE_MIN: 22,
   AGE_MAX: 45,
-  FAST_SECONDS: 180,
+  FAST_SECONDS: 240,
   TEXT_MAX: 80,
-  TITLE: 'Dual Practice and Its Effects on Clinical Training Quality',
+  HOURS_MAX: 24,
+  TITLE: 'Academic and Non-Academic Total Screen Time of Postgraduate Trainees and Its Impact on Their Clinical Training Quality',
+  SHORT: 'PG Screen Time Survey',
   INSTITUTION: 'Lahore General Hospital, Lahore',
   PI_NAME: 'Dr Muhammad Irfan Alam',
   CONTACT: 'Dr.Irfan@gmail.com',
@@ -32,7 +36,7 @@ const CFG = {
 const STEM = 'During your PG-ship year, how often do you experience these feelings or thoughts?';
 const LIKERT = [[5, 'Very often'], [4, 'Often'], [3, 'Sometimes'], [2, 'Rarely'], [1, 'Never']];
 
-// Item wording exactly as Annexure A (pilot vetted).
+// Item wording exactly as Annexure A of the revised synopsis.
 const CL_ITEMS = [
   'My clinical supervisors are enthusiastic about teaching and supervision.',
   'The clinical supervisors provide me with regular feedback.',
@@ -49,22 +53,30 @@ const CL_ITEMS = [
   'I have access to educational sessions and programmes that are relevant to my needs during my PG-ship.',
   'My clinical supervisors promote an atmosphere of mutual respect.'
 ];
-const JS_ITEMS = [
+const TS_ITEMS = [
   'I am proud of what I can do to help as a medical PG.',
   'I believe I can make a difference through my work.',
   'I believe that I am a success as a medical PG.',
   'I am happy that I chose to do this work.',
-  'My PG-ship work makes me feel satisfied on my strengths and weaknesses to ensure my professional development.',
+  'My PG-ship work makes me feel satisfied.',
   'My ability to keep up with clinical techniques and protocols makes me feel pleased.',
   'My PG-ship experience met my expectation.'
 ];
 
+// The 17 clinical departments named in the inclusion criteria, then Other.
+const DEPTS = [[1, 'Medicine'], [2, 'Surgery'], [3, 'Obstetrics & Gynaecology'], [4, 'Paediatrics'], [5, 'Pulmonology'], [6, 'Neurology'],
+  [7, 'Nephrology'], [8, 'Psychiatry'], [9, 'Dermatology'], [10, 'Neurosurgery'], [11, 'Orthopaedics'], [12, 'Plastic Surgery'], [13, 'Urology'],
+  [14, 'Ophthalmology'], [15, 'ENT'], [16, 'Anaesthesia'], [17, 'Radiology'], [99, 'Other']];
+const WEEKLY = [[0, 'None'], [1, 'Less than 1 hour a week'], [2, '1 to 3 hours a week'], [3, '4 to 6 hours a week'], [4, '7 to 9 hours a week'], [5, '10 hours a week or more']];
+
 const SECTIONS = [
+  { id: 'screen', title: 'Before you start' },
   { id: 'consent', title: 'Information and consent' },
-  { id: 's1', title: 'Section 1: About you' },
-  { id: 's2', title: 'Section 2: Clinical supervision quality', stem: STEM, note: '1 = Never, 5 = Very often' },
-  { id: 's3', title: 'Section 3: Job satisfaction', stem: STEM, note: '1 = Never, 5 = Very often' },
-  { id: 's4', title: 'Section 4: Dual practice / moonlighting / double job' }
+  { id: 's1', title: 'Section 1: Demographic information' },
+  { id: 's2', title: 'Section 2: Clinical learning and supervision', stem: STEM, note: '1 = Never, 5 = Very often' },
+  { id: 's3', title: 'Section 3: Training satisfaction', stem: STEM, note: '1 = Never, 5 = Very often' },
+  { id: 's4', title: 'Section 4: Screen time' },
+  { id: 's5', title: 'Section 5: Non-screen academic and recreational time' }
 ];
 
 // Consent statements, as Annexure B section 6.
@@ -75,70 +87,97 @@ const CONSENT = [
   ['con_publish', 'I give permission for my anonymised data to be used in research publications.']
 ];
 
-const yes_ = function (a, k) { return String(a[k]) === '1'; };
 const FIELDS = [].concat(
+  [{ key: 'elig_month', sec: 'screen', label: 'Have you been in your current training post for at least 1 month?', type: 'one', codes: [[1, 'Yes'], [0, 'No']] }],
   CONSENT.map(function (c) { return { key: c[0], sec: 'consent', label: c[1], type: 'tick', store: 'register' }; }),
   [{ key: 'p_name', sec: 'consent', label: 'Your name', type: 'name', store: 'register', show: function (a, ctx) { return !!(ctx && ctx.names); },
-    hint: 'Kept in a separate, locked register. It never appears with your answers.' }],
+    hint: 'Kept in a separate, locked register. It never appears with your answers.' },
+   { key: 'p_phone', sec: 'consent', label: 'Your mobile number', type: 'phone', store: 'register', show: function (a, ctx) { return !!(ctx && ctx.names); },
+    hint: 'For example 03001234567. Kept with your name only.' }],
   [
     { key: 'age', sec: 's1', label: 'Age (years)', type: 'int', min: CFG.AGE_MIN, max: CFG.AGE_MAX },
     { key: 'gender', sec: 's1', label: 'Gender', type: 'one', codes: [[1, 'Male'], [2, 'Female']] },
     { key: 'marital', sec: 's1', label: 'Marital status', type: 'one', codes: [[1, 'Single'], [2, 'Married']] },
-    { key: 'program', sec: 's1', label: 'Current residency programme', type: 'one', codes: [[1, 'MD/MS'], [2, 'FCPS'], [3, 'Clinical Diploma']] },
-    { key: 'specialty', sec: 's1', label: 'Postgraduation specialty', type: 'one', codes: [[1, 'Internal Medicine'], [2, 'Surgery'], [3, 'Paediatrics'], [4, 'Obstetrics/Gynaecology'], [9, 'Other']] },
-    { key: 'specialty_other', sec: 's1', label: 'Other specialty (please specify)', type: 'text', show: function (a) { return String(a.specialty) === '9'; } },
-    { key: 'pgy', sec: 's1', label: 'Year of residency', type: 'one', codes: [[1, 'PGY-1'], [2, 'PGY-2'], [3, 'PGY-3'], [4, 'PGY-4'], [5, 'PGY-5']] },
-    { key: 'hospital', sec: 's1', label: 'Hospital name (optional)', type: 'text', opt: true }
+    { key: 'program', sec: 's1', label: 'Current postgraduation programme', type: 'one', codes: [[1, 'MD/MS'], [2, 'FCPS'], [3, 'Clinical Diploma']] },
+    { key: 'dept', sec: 's1', label: 'Postgraduation specialty', type: 'one', codes: DEPTS },
+    { key: 'dept_other', sec: 's1', label: 'Other specialty (please specify)', type: 'text', show: function (a) { return String(a.dept) === '99'; } },
+    { key: 'pgy', sec: 's1', label: 'Year of residency', type: 'one', codes: [[1, 'PGY-1'], [2, 'PGY-2'], [3, 'PGY-3'], [4, 'PGY-4'], [5, 'PGY-5']] }
   ],
   CL_ITEMS.map(function (t, i) { return { key: 'cl' + (i + 1), sec: 's2', n: i + 1, label: t, type: 'likert', codes: LIKERT }; }),
-  JS_ITEMS.map(function (t, i) { return { key: 'js' + (i + 1), sec: 's3', n: i + 1, label: t, type: 'likert', codes: LIKERT }; }),
+  TS_ITEMS.map(function (t, i) { return { key: 'ts' + (i + 1), sec: 's3', n: i + 1, label: t, type: 'likert', codes: LIKERT }; }),
   [
-    { key: 'dp', sec: 's4', label: 'Do you engage in moonlighting (private practice / locum work)?', type: 'one', codes: [[1, 'Yes'], [0, 'No']],
-      hint: 'If No, you can send the survey straight away.' },
-    { key: 'dp_hours', sec: 's4', label: 'Average hours spent moonlighting per week', type: 'int', min: 1, unit: 'hours a week', show: function (a) { return yes_(a, 'dp'); } },
-    { key: 'dp_reason', sec: 's4', label: 'Primary reason for moonlighting / dual practice', type: 'one',
-      codes: [[1, 'Financial need'], [2, 'Skill development'], [3, 'Career networking'], [4, 'Clinic owner'], [9, 'Other']], show: function (a) { return yes_(a, 'dp'); } },
-    { key: 'dp_reason_other', sec: 's4', label: 'Other reason (please specify)', type: 'text', show: function (a) { return yes_(a, 'dp') && String(a.dp_reason) === '9'; } },
-    { key: 'dp_income', sec: 's4', label: 'Estimated monthly income from dual practice (PKR)', type: 'int', min: 0, unit: 'PKR a month', show: function (a) { return yes_(a, 'dp'); } },
-    { key: 'dp_eff', sec: 's4', label: 'How does moonlighting affect your residency duties? You may choose more than one.', type: 'many', alone: 'dp_eff_none',
-      items: [['dp_eff_focus', 'Improves focus'], ['dp_eff_none', 'No impact'], ['dp_eff_fatigue', 'Causes fatigue/stress'], ['dp_eff_hinder', 'Hinders learning'], ['dp_eff_other', 'Other']],
-      show: function (a) { return yes_(a, 'dp'); } },
-    { key: 'dp_eff_other_txt', sec: 's4', label: 'Other effect (please specify)', type: 'text', show: function (a) { return yes_(a, 'dp') && yes_(a, 'dp_eff_other'); } }
+    { key: 'q1_total', sec: 's4', n: 1, label: 'Over the past 7 days, on average, how many total hours per day did you spend using screens (smartphone, tablet, computer, TV) for any purpose?',
+      type: 'one', codes: [[1, '2 hours or less'], [2, 'More than 2 to 5 hours'], [3, 'More than 5 hours']] },
+    { key: 'q2_nonacad', sec: 's4', n: 2, label: 'Over the past 7 days, on average, how many hours per day did you spend on non-academic (recreational) screen use (i.e., non-academic, non-clinical activities such as social media, YouTube/Netflix, gaming, and general browsing)?',
+      type: 'one', codes: [[1, '2 hours or less'], [2, 'More than 2 to 4 hours'], [3, 'More than 4 to 6 hours'], [4, 'More than 6 hours']] },
+    { key: 'q3_acad', sec: 's4', n: 3, label: 'Over the past 7 days, on average, how many hours per day did you spend on academic / work related screen use (e.g. EMR, reading articles, online CMEs, preparing presentations, reading PDFs)?',
+      type: 'one', codes: [[1, 'Less than 1 hour'], [2, '1 to 2 hours'], [3, 'More than 2 to 5 hours'], [4, 'More than 5 hours']] },
+    { key: 'q4_bed', sec: 's4', n: 4, label: 'When you use screens before sleep, for how long do you usually use them after getting into bed?',
+      type: 'one', codes: [[1, 'Less than 15 minutes'], [2, '15 to 30 minutes'], [3, '30 to 60 minutes'], [4, '1 to 2 hours'], [5, 'More than 2 hours']] },
+    { key: 'q5a_dev_acad', sec: 's4', n: 5, label: 'From your phone: academic / work-related apps (e.g., PDF readers, learning platforms, medical-education apps, EMR-related apps, productivity tools used for study or clinical work)',
+      type: 'dec', min: 0, max: CFG.HOURS_MAX, unit: 'hours a day',
+      hint: 'Open your phone\u2019s built-in "Screen Time" (iPhone) or "Digital Wellbeing" (Android) and give the average hours per day over the past week. 1 hour 30 minutes = 1.5 (or type 1:30).' },
+    { key: 'q5b_dev_total', sec: 's4', label: 'From your phone: total screen time (as shown in "Daily Average" or "Total Screen Time" on your device over the past 7 days)',
+      type: 'dec', min: 0, max: CFG.HOURS_MAX, unit: 'hours a day' }
+  ],
+  [
+    { key: 's5_study', sec: 's5', n: 1, label: 'During a typical week, outside of scheduled college/clinical hours, how many hours per day on average do you spend on academic or clinical study that does NOT involve any screen (e.g., reading printed textbooks or notes, solving questions on paper, using physical flashcards, attending non-digital study groups or tutorials)?',
+      type: 'one', codes: [[0, 'None'], [1, 'Less than 1 hour per day'], [2, '1 to 2 hours per day'], [3, '3 to 4 hours per day'], [4, '5 to 6 hours per day']] },
+    { key: 's5_phys', sec: 's5', label: 'How much time do you spend on physical recreation? (walking, sports, exercise)', type: 'one', codes: WEEKLY },
+    { key: 's5_social', sec: 's5', label: 'How much time do you spend on social recreation? (meeting friends, family time)', type: 'one', codes: WEEKLY },
+    { key: 's5_creative', sec: 's5', label: 'How much time do you spend on creative hobbies? (reading, drawing, music, crafts)', type: 'one', codes: WEEKLY },
+    { key: 's5_other', sec: 's5', label: 'How much time do you spend on other non-screen leisure activities? (prayer, volunteering, attending events)', type: 'one', codes: WEEKLY }
   ]
 );
 
 // Values the workbook works out; never typed.
 const DERIVED = [
-  { key: 'cl_total', label: 'Clinical learning total (14 to 70)' },
-  { key: 'cl_cat', label: 'Clinical learning category (printed cut-off)', codes: [[0, 'Inadequate (14 to 23)'], [1, 'Adequate (24 to 70)']] },
-  { key: 'js_total', label: 'Job satisfaction total (7 to 35)' },
-  { key: 'js_cat', label: 'Job satisfaction category (printed cut-off)', codes: [[0, 'Dissatisfied (7 to 12)'], [1, 'Satisfied (13 to 35)']] },
-  { key: 'dp_hours_band', label: 'Dual practice hours a week, band', codes: [[1, 'Under 10'], [2, '10 to 19'], [3, '20 to 29'], [4, '30 or more']] },
-  { key: 'dp_income_band', label: 'Dual practice monthly income, band (PKR)', codes: [[1, 'Under 20,000'], [2, '20,000 to 49,999'], [3, '50,000 to 99,999'], [4, '100,000 or more']] }
+  { key: 'cl_sum', label: 'Clinical learning and supervision, sum of 14 items (14 to 70)' },
+  { key: 'cl_mean', label: 'Clinical learning and supervision, mean score (1 to 5)' },
+  { key: 'ts_sum', label: 'Training satisfaction, sum of 7 items (7 to 35)' },
+  { key: 'ts_mean', label: 'Training satisfaction, mean score (1 to 5)' },
+  { key: 'nonacad_excess', label: 'Non-academic screen time more than 2 hours a day', codes: [[0, 'Normal (2 hours or less)'], [1, 'Excessive (more than 2 hours)']] }
 ];
 
 function fieldOf_(key) { for (var i = 0; i < FIELDS.length; i++) if (FIELDS[i].key === key) return FIELDS[i]; return null; }
 function shown_(f, a, ctx) { return !f.show || !!f.show(a, ctx); }
 function blank_(v) { return v === undefined || v === null || String(v).trim() === ''; }
 function hasCode_(f, v) { for (var i = 0; i < f.codes.length; i++) if (String(f.codes[i][0]) === String(v)) return true; return false; }
-// The keys one field stores: a "many" field stores one 0/1 key per choice.
-function keysOf_(f) { return f.type === 'many' ? f.items.map(function (x) { return x[0]; }) : [f.key]; }
+function keysOf_(f) { return [f.key]; }
+function codeText_(f, v) { for (var i = 0; i < f.codes.length; i++) if (String(f.codes[i][0]) === String(v)) return f.codes[i][1]; return ''; }
 
-// Keeps only what a visible field may hold, in clean types. Hidden fields are dropped, so a "No" to dual practice
-// can never carry hours or income left over from an earlier "Yes".
+// Hours typed as 1.5, 1,5 or 1:30 become a number with at most two decimals; anything else gives NaN.
+function hours_(v) {
+  var s = String(v).trim().replace(/\s+/g, '');
+  var m = /^(\d{1,2}):([0-5]\d)$/.exec(s);
+  if (m) return Math.round((Number(m[1]) + Number(m[2]) / 60) * 100) / 100;
+  s = s.replace(',', '.');
+  if (!/^\d{1,2}(\.\d{1,2})?$|^\.\d{1,2}$/.test(s)) return NaN;
+  return Math.round(Number(s) * 100) / 100;
+}
+// Pakistani mobile numbers in any usual form (0300 1234567, +92 300 1234567, 923001234567) become 03001234567.
+function phone_(v) {
+  var s = String(v).replace(/[\s\-()]/g, '');
+  if (/^\+92/.test(s)) s = '0' + s.slice(3); else if (/^0092/.test(s)) s = '0' + s.slice(4); else if (/^92\d{10}$/.test(s)) s = '0' + s.slice(2);
+  else if (/^3\d{9}$/.test(s)) s = '0' + s;
+  return /^03\d{9}$/.test(s) ? s : '';
+}
+
+// Keeps only what a visible field may hold, in clean types. Hidden fields are dropped.
 function clean_(a, ctx) {
   a = a || {};
   var out = {};
   FIELDS.forEach(function (f) {
-    if (f.type === 'many') { f.items.forEach(function (x) { out[x[0]] = String(a[x[0]]) === '1' ? 1 : 0; }); return; }
     var v = a[f.key];
     if (blank_(v)) return;
     if (f.type === 'tick') { if (String(v) === '1' || v === true) out[f.key] = 1; return; }
     if (f.type === 'text' || f.type === 'name') { out[f.key] = String(v).replace(/\s+/g, ' ').trim(); return; }
+    if (f.type === 'phone') { out[f.key] = phone_(v) || String(v).trim(); return; }
+    if (f.type === 'dec') { var h = hours_(v); out[f.key] = isNaN(h) ? String(v).trim() : h; return; }
     var s = String(v).trim().replace(/,/g, '');
     out[f.key] = /^-?\d+$/.test(s) ? Number(s) : s;
   });
-  FIELDS.forEach(function (f) { if (!shown_(f, out, ctx)) keysOf_(f).forEach(function (k) { delete out[k]; }); });
+  FIELDS.forEach(function (f) { if (!shown_(f, out, ctx)) delete out[f.key]; });
   return out;
 }
 
@@ -149,46 +188,45 @@ function validate_(a, ctx, sec) {
     if (sec && f.sec !== sec) return;
     if (!shown_(f, a, ctx)) return;
     var v = a[f.key];
-    if (f.type === 'many') {
-      var on = f.items.filter(function (x) { return String(a[x[0]]) === '1'; }).map(function (x) { return x[0]; });
-      if (!on.length) e[f.key] = 'Choose at least one.';
-      else if (f.alone && on.indexOf(f.alone) >= 0 && on.length > 1) e[f.key] = '"No impact" cannot be chosen with another effect.';
-      return;
-    }
     if (blank_(v)) { if (!f.opt) e[f.key] = f.type === 'tick' ? 'Tick to agree, or close this page if you do not wish to take part.' : f.type === 'likert' || f.type === 'one' ? 'Choose one.' : 'Please fill this in.'; return; }
     var s = String(v).trim();
     if (f.type === 'tick') { if (s !== '1' && s !== 'true') e[f.key] = 'Tick to agree.'; return; }
     if (f.type === 'name') { if (!/^[\p{L}][\p{L} .'-]{1,59}$/u.test(s)) e[f.key] = 'Write your name in letters (2 to 60).'; return; }
+    if (f.type === 'phone') { if (!phone_(s)) e[f.key] = 'A Pakistani mobile number, for example 03001234567.'; return; }
     if (f.type === 'text') { if (s.length > CFG.TEXT_MAX) e[f.key] = 'Keep it to ' + CFG.TEXT_MAX + ' characters.'; return; }
+    if (f.type === 'dec') {
+      var h = hours_(s);
+      if (isNaN(h)) e[f.key] = 'Hours as a number, for example 2.5 or 2:30.';
+      else if (h < f.min || h > f.max) e[f.key] = 'Between ' + f.min + ' and ' + f.max + ' hours.';
+      return;
+    }
     if (f.type === 'int') {
       var t = s.replace(/,/g, '');
       if (!/^\d+$/.test(t) || !Number.isSafeInteger(Number(t))) { e[f.key] = 'Whole number only.'; return; }
       var n = Number(t);
-      if (f.min !== undefined && n < f.min) e[f.key] = f.max !== undefined ? 'Between ' + f.min + ' and ' + f.max + '.' : 'At least ' + f.min + '.';
+      if (f.min !== undefined && n < f.min) e[f.key] = 'Between ' + f.min + ' and ' + f.max + '.';
       else if (f.max !== undefined && n > f.max) e[f.key] = 'Between ' + f.min + ' and ' + f.max + '.';
       return;
     }
     if ((f.type === 'one' || f.type === 'likert') && !hasCode_(f, s)) e[f.key] = 'Choose one of the options.';
   });
+  // Cross-field checks (same on the page and in the workbook).
+  if ((!sec || sec === 'screen') && String(a.elig_month) === '0') e.elig_month = 'This survey is for PGs who have been in their current post for at least 1 month.';
+  if ((!sec || sec === 's4') && !e.q5a_dev_acad && !e.q5b_dev_total && !blank_(a.q5a_dev_acad) && !blank_(a.q5b_dev_total) && hours_(a.q5a_dev_acad) > hours_(a.q5b_dev_total))
+    e.q5a_dev_acad = 'Academic apps cannot be more than your total screen time.';
   return e;
 }
 
-function sum_(a, prefix, n) {
+function scores_(a, prefix, n) {
   var t = 0;
-  for (var i = 1; i <= n; i++) { var v = Number(a[prefix + i]); if (!(v >= 1 && v <= 5) || Math.floor(v) !== v) return ''; t += v; }
-  return t;
+  for (var i = 1; i <= n; i++) { var v = Number(a[prefix + i]); if (!(v >= 1 && v <= 5) || Math.floor(v) !== v) return ['', '']; t += v; }
+  return [t, Math.round(100 * t / n) / 100];
 }
-function hoursBand_(h) { h = Number(h); return h < 10 ? 1 : h < 20 ? 2 : h < 30 ? 3 : 4; }
-function incomeBand_(p) { p = Number(p); return p < 20000 ? 1 : p < 50000 ? 2 : p < 100000 ? 3 : 4; }
-// Totals and the printed cut-offs (synopsis, operational definitions); bands only for dual practitioners.
+// Sums and mean factor scores (Zhao et al. 2023 report factor means; the synopsis analyses them as continuous scores).
 function derive_(a) {
-  var cl = sum_(a, 'cl', CL_ITEMS.length), js = sum_(a, 'js', JS_ITEMS.length), dp = String(a.dp) === '1';
-  return {
-    cl_total: cl, cl_cat: cl === '' ? '' : (cl <= 23 ? 0 : 1),
-    js_total: js, js_cat: js === '' ? '' : (js <= 12 ? 0 : 1),
-    dp_hours_band: dp && !blank_(a.dp_hours) ? hoursBand_(a.dp_hours) : '',
-    dp_income_band: dp && !blank_(a.dp_income) ? incomeBand_(a.dp_income) : ''
-  };
+  var cl = scores_(a, 'cl', CL_ITEMS.length), ts = scores_(a, 'ts', TS_ITEMS.length);
+  return { cl_sum: cl[0], cl_mean: cl[1], ts_sum: ts[0], ts_mean: ts[1],
+    nonacad_excess: blank_(a.q2_nonacad) ? '' : (Number(a.q2_nonacad) > 1 ? 1 : 0) };
 }
 function sectionKeys_(sec) { var out = []; FIELDS.forEach(function (f) { if (f.sec === sec) out = out.concat(keysOf_(f)); }); return out; }
 
@@ -196,23 +234,25 @@ function sectionKeys_(sec) { var out = []; FIELDS.forEach(function (f) { if (f.s
 //  GOOGLE SERVICES (workbook side only; never copied into the survey page)
 // ======================================================================================================
 
-const TABS = { R: 'RESPONSES', G: 'REGISTER', C: 'CODEBOOK', D: 'DASHBOARD', L: 'LOG' };
+const TABS = { R: 'RESPONSES', G: 'REGISTER', C: 'CODEBOOK', D: 'DASHBOARD', S: 'SCREENED_OUT', L: 'LOG' };
 const DATA_KEYS = (function () { var k = []; FIELDS.forEach(function (f) { if (f.store !== 'register') k = k.concat(keysOf_(f)); }); return k; })();
-const R_HEAD = ['response_id', 'submitted_at', 'duration_sec', 'device', 'rid', 'build'].concat(DATA_KEYS).concat(DERIVED.map(function (d) { return d.key; })).concat(['flag_fast', 'flag_straight']);
-const G_HEAD = ['response_id', 'consent_at'].concat(CONSENT.map(function (c) { return c[0]; })).concat(['p_name']);
+const R_HEAD = ['response_id', 'submitted_at', 'pilot', 'duration_sec', 'device', 'rid', 'build'].concat(DATA_KEYS).concat(DERIVED.map(function (d) { return d.key; })).concat(['flag_fast', 'flag_dup', 'dup_of']);
+const G_HEAD = ['response_id', 'consent_at'].concat(CONSENT.map(function (c) { return c[0]; })).concat(['p_name', 'p_phone']);
+const S_HEAD = ['time', 'rid', 'pilot'];
 const C_HEAD = ['variable', 'label', 'type', 'codes', 'shown_when', 'source'];
 const L_HEAD = ['time', 'event', 'detail', 'by'];
+const OLD_TABS = ['RESPONSES', 'REGISTER', 'CODEBOOK', 'DASHBOARD'];
 const TZ = 'Asia/Karachi';
 const MENU_ITEMS = [
   ['PI: set up or repair', 'setup'],
   ['PI: refresh the dashboard', 'menuRefresh'],
-  ['PI: survey link and QR poster', 'menuLink'],
-  ['PI: export for SPSS', 'menuExport'],
+  ['PI: survey and pilot links, QR posters', 'menuLink'],
+  ['PI: export (SPSS and Excel)', 'menuExport'],
   ['PI: open or close the survey', 'menuLive'],
   ['PI: name register on or off', 'menuNames'],
   ['PI: erase all test responses', 'menuErase']
 ];
-const RELEASE_NOTE = 'first version: consent, four sections from Annexure A, totals and printed cut-offs, flags, dashboard, SPSS export, name register switch';
+const RELEASE_NOTE = 'Version 2.0 replaces the dual-practice survey with the screen time study: 1-month screening question, consent with name and mobile number, Sections 1 to 5 of the revised Annexure A, pilot link, factor sums and means, flags for fast and repeat responses, dashboard by department and PGY, SPSS and Excel export.';
 function exports_() {
   return { VERSION: CFG.VERSION, RELEASE_NOTE: RELEASE_NOTE, SCHEMA_VER: CFG.SCHEMA_VER, MENU: CFG.MENU, MENU_ITEMS: MENU_ITEMS,
     setup: setup, doPost: doPost, doGet: doGet, menuRefresh: menuRefresh, menuLink: menuLink, menuExport: menuExport,
@@ -266,20 +306,43 @@ function log_(event, detail) {
   try { append_(tab_(TABS.L, L_HEAD), { time: now_(), event: event, detail: detail || '', by: me_() || 'survey page' }); } catch (e) { /* the log must never stop an answer being saved */ }
 }
 
+function whenOf_(k) { return k === 'dept_other' ? 'dept = 99' : ''; }
 function codebookRows_() {
   var rows = [['response_id', 'Response number', 'text', '', '', 'assigned by the workbook'], ['submitted_at', 'Date and time received (Pakistan time)', 'text', '', '', 'workbook'],
+    ['pilot', 'Came through the pilot link', 'number', '0 = main link; 1 = pilot link', '', 'survey link (pilot responses are part of the main sample)'],
     ['duration_sec', 'Seconds from consent to send', 'number', '', '', 'survey page clock']];
   FIELDS.forEach(function (f) {
     if (f.store === 'register') return;
-    var when = f.key === 'specialty_other' ? 'specialty = 9' : f.key === 'dp_reason_other' ? 'dp_reason = 9' : f.key === 'dp_eff_other_txt' ? 'dp_eff_other = 1' : /^dp_/.test(f.key) ? 'dp = 1' : '';
-    if (f.type === 'many') { f.items.forEach(function (x) { rows.push([x[0], f.label.replace(/ You may.*$/, '') + ': ' + x[1], 'number', '0 = not chosen; 1 = chosen', 'dp = 1', 'Annexure A, section 4 item 5']); }); return; }
-    var codes = f.codes ? f.codes.map(function (c) { return c[0] + ' = ' + c[1]; }).join('; ') : f.type === 'int' ? (f.min !== undefined ? 'whole number, min ' + f.min : '') + (f.max !== undefined ? ', max ' + f.max : ', no upper limit') : '';
-    rows.push([f.key, (f.n ? f.n + '. ' : '') + f.label, f.type === 'text' ? 'text' : 'number', codes, when, f.sec === 's2' || f.sec === 's3' ? 'Annexure A, MIES (Zhao et al. 2023) as adapted' : 'Annexure A']);
+    var codes = f.codes ? f.codes.map(function (c) { return c[0] + ' = ' + c[1]; }).join('; ') : f.type === 'int' ? 'whole number, ' + f.min + ' to ' + f.max : f.type === 'dec' ? 'hours a day, 0 to ' + f.max + ', two decimals' : '';
+    var src = f.sec === 's2' || f.sec === 's3' ? 'Annexure A, MIES (Zhao et al. 2023) as adapted' : f.sec === 'screen' ? 'exclusion criterion (synopsis)' : 'Annexure A';
+    rows.push([f.key, (f.n ? f.n + '. ' : '') + f.label, f.type === 'text' ? 'text' : 'number', codes, whenOf_(f.key), src]);
   });
-  DERIVED.forEach(function (d) { rows.push([d.key, d.label, 'number', d.codes ? d.codes.map(function (c) { return c[0] + ' = ' + c[1]; }).join('; ') : '', /^dp_/.test(d.key) ? 'dp = 1' : '', 'worked out by the workbook; synopsis operational definitions']); });
+  DERIVED.forEach(function (d) { rows.push([d.key, d.label, 'number', d.codes ? d.codes.map(function (c) { return c[0] + ' = ' + c[1]; }).join('; ') : '', '', 'worked out by the workbook; synopsis operational definitions']); });
   rows.push(['flag_fast', 'Finished in under ' + CFG.FAST_SECONDS + ' seconds', 'number', '0 = no; 1 = yes', '', 'workbook check, not an exclusion']);
-  rows.push(['flag_straight', 'All 21 rating items have the same answer', 'number', '0 = no; 1 = yes', '', 'workbook check, not an exclusion']);
+  rows.push(['flag_dup', 'Same name or mobile number as an earlier response', 'number', '0 = no; 1 = yes', '', 'workbook check; the PI decides which to keep']);
+  rows.push(['dup_of', 'Earlier response with the same name or mobile number', 'text', '', 'flag_dup = 1', 'workbook check']);
   return rows;
+}
+
+// A workbook that ran the dual-practice survey (version 1) is cleared for this study. Empty old tabs are deleted;
+// an old tab that holds rows is kept, renamed DPS_OLD_<name>, and never touched again.
+function fromDps_(ss, P) {
+  if (P.getProperty('SYSTEM') === CFG.SYSTEM) return '';
+  var r = ss.getSheetByName('RESPONSES');
+  if (!r) return '';
+  var head = r.getRange(1, 1, 1, Math.max(1, r.getLastColumn())).getValues()[0].map(String);
+  if (head.indexOf('dp') < 0 && head.indexOf('js1') < 0) return '';
+  var kept = [];
+  OLD_TABS.forEach(function (n) {
+    var sh = ss.getSheetByName(n);
+    if (!sh) return;
+    var hasRows = (n === 'RESPONSES' || n === 'REGISTER') && sh.getLastRow() > 1;
+    if (hasRows) { var nm = 'DPS_OLD_' + n, k = 2; while (ss.getSheetByName(nm)) nm = 'DPS_OLD_' + n + '_' + (k++); sh.setName(nm); kept.push(nm); return; }
+    if (ss.getSheets().length === 1) ss.insertSheet('LOG');
+    ss.deleteSheet(sh);
+  });
+  P.setProperty('NAMES', 'on');                         // PI, 21 Dec 2026: ethics approval in place, names collected
+  return kept.length ? 'kept with their rows: ' + kept.join(', ') : 'old empty tabs removed';
 }
 
 // ---------------------------------------------------------------- setup (safe to repeat)
@@ -290,6 +353,7 @@ function setup() {
   if (!pi && me) P.setProperty('PI_EMAIL', me);
   var ss = ss_();
   ss.setSpreadsheetTimeZone(TZ);
+  var moved = fromDps_(ss, P);
   tab_(TABS.R, R_HEAD);
   var g = tab_(TABS.G, G_HEAD);
   var c = tab_(TABS.C, C_HEAD);
@@ -298,25 +362,28 @@ function setup() {
   if (c.getLastRow() > 1) c.getRange(2, 1, c.getLastRow() - 1, C_HEAD.length).clearContent();
   c.getRange(2, 1, rows.length, C_HEAD.length).setValues(rows);
   dash_();
+  tab_(TABS.S, S_HEAD);
   tab_(TABS.L, L_HEAD);
   var blank = ss.getSheetByName('Sheet1');
   if (blank && ss.getSheets().length > 1 && blank.getLastRow() === 0) ss.deleteSheet(blank);
-  // The register holds names: only the owner may edit it, and it stays hidden.
+  // The register holds names and mobile numbers: only the owner may edit it, and it stays hidden.
   var prot = g.protect().setDescription('Name register: PI only');
   try { prot.removeEditors(prot.getEditors()); if (prot.canDomainEdit()) prot.setDomainEdit(false); } catch (e) { /* owner always keeps access */ }
   try { g.hideSheet(); } catch (e) { /* hiding is a courtesy, the protection is the control */ }
-  ['RESPONSES', 'CODEBOOK', 'LOG'].forEach(function (n) {
+  [TABS.R, TABS.C, TABS.S, TABS.L].forEach(function (n) {
     var p = ss.getSheetByName(n).protect().setDescription(n + ': written by the script only');
     try { p.removeEditors(p.getEditors()); } catch (e) { /* ignore */ }
   });
   if (P.getProperty('LIVE') === null) P.setProperty('LIVE', 'on');
-  if (P.getProperty('NAMES') === null) P.setProperty('NAMES', 'off');
-  P.setProperty('SCHEMA_VER', String(CFG.SCHEMA_VER));
-  P.setProperty('VERSION', CFG.VERSION);
+  if (P.getProperty('NAMES') === null) P.setProperty('NAMES', 'on');
+  P.setProperties({ SCHEMA_VER: String(CFG.SCHEMA_VER), VERSION: CFG.VERSION, SYSTEM: CFG.SYSTEM });
   refresh_();
-  log_('setup', 'version ' + CFG.VERSION);
-  ui.alert('Set up complete', 'Version ' + CFG.VERSION + (isTest_() ? ' (TEST copy)' : '') + '.\n\nSurvey: ' + (on_('LIVE') ? 'OPEN' : 'CLOSED') + '\nName register: ' + (on_('NAMES') ? 'ON' : 'OFF') +
-    '\n\nNext: Deploy > Manage deployments (or New deployment the first time only), then "' + CFG.MENU + ' > PI: survey link and QR poster".', ui.ButtonSet.OK);
+  log_('setup', 'version ' + CFG.VERSION + (moved ? '; dual-practice survey replaced, ' + moved : ''));
+  var deployed = !!deploymentId_();
+  ui.alert('Set up complete', 'Version ' + CFG.VERSION + (isTest_() ? ' (TEST copy)' : '') + ': ' + CFG.SHORT + '.\n\nSurvey: ' + (on_('LIVE') ? 'OPEN' : 'CLOSED') + '\nName register: ' + (on_('NAMES') ? 'ON' : 'OFF') +
+    (moved ? '\n\nThe dual-practice survey has been replaced (' + moved + ').' : '') +
+    (deployed ? '\n\nNothing else is needed: the survey link is unchanged. "' + CFG.MENU + ' > PI: survey and pilot links, QR posters" shows both links.'
+      : '\n\nNext: Deploy > New deployment > Web app (Execute as Me, Anyone), then "' + CFG.MENU + ' > PI: survey and pilot links, QR posters".'), ui.ButtonSet.OK);
 }
 
 // ---------------------------------------------------------------- the survey page talks to these
@@ -329,9 +396,26 @@ function doPost(e) {
   if (props_().getProperty('SCHEMA_VER') !== String(CFG.SCHEMA_VER)) return json_({ ok: false, code: 'setup', error: 'The survey is being updated. Your answers are kept on this phone; try again later.' });
   if (req.op === 'hello') return json_({ ok: true, system: CFG.SYSTEM, version: CFG.VERSION, live: on_('LIVE'), names: on_('NAMES'), test: isTest_() });
   if (req.op === 'submit') return json_(submit_(req));
+  if (req.op === 'screenout') return json_(screenout_(req));
   return json_({ ok: false, code: 'bad', error: 'Unknown request.' });
 }
 
+// "No" to the 1-month question: only the event is counted (time, request number, which link). No answers are kept.
+function screenout_(req) {
+  var rid = String(req.rid || '');
+  if (!/^[0-9a-f]{16,40}$/.test(rid)) return { ok: false, code: 'bad', error: 'Bad request.' };
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(20000); } catch (err) { return { ok: false, code: 'busy', error: 'Busy.' }; }
+  try {
+    var sh = tab_(TABS.S, S_HEAD), have = rows_(sh);
+    for (var i = 0; i < have.length; i++) if (String(have[i].rid) === rid) return { ok: true, again: true };
+    append_(sh, { time: now_(), rid: rid, pilot: req.pilot ? 1 : 0 });
+  } finally { lock.releaseLock(); }
+  try { refresh_(); } catch (err) { log_('dashboard error', String(err && err.message || err)); }
+  return { ok: true };
+}
+
+function nameKey_(n) { return String(n || '').toLowerCase().replace(/[^\p{L}]+/gu, ' ').trim(); }
 function submit_(req) {
   if (!on_('LIVE')) return { ok: false, code: 'closed', error: 'The survey is closed.' };
   var rid = String(req.rid || ''), dev = String(req.dev || '');
@@ -356,18 +440,24 @@ function submit_(req) {
       if (n > max) max = n;
     }
     id = CFG.ID_PREFIX + ('0000000' + (max + 1)).slice(-CFG.ID_DIGITS);
-    var d = derive_(a), straight = 1, first = a.cl1;
-    for (i = 1; i <= CL_ITEMS.length; i++) if (String(a['cl' + i]) !== String(first)) straight = 0;
-    for (i = 1; i <= JS_ITEMS.length; i++) if (String(a['js' + i]) !== String(first)) straight = 0;
-    var row = Object.assign({ response_id: id, submitted_at: now_(), duration_sec: secs, device: dh, rid: rid, build: String(req.build || '').slice(0, 20),
-      flag_fast: secs !== '' && secs < CFG.FAST_SECONDS ? 1 : 0, flag_straight: straight }, d);
+    // Repeat check against the register: same mobile number, or same name. Both rows are kept; the PI decides.
+    var dupOf = '', dupBy = [];
+    if (ctx.names) {
+      var reg = rows_(tab_(TABS.G, G_HEAD)), nk = nameKey_(a.p_name);
+      for (i = 0; i < reg.length && !dupOf; i++) {
+        var byPhone = a.p_phone && phone_(String(reg[i].p_phone).replace(/^'/, '')) === a.p_phone, byName = nk && nameKey_(reg[i].p_name) === nk;
+        if (byPhone || byName) { dupOf = String(reg[i].response_id); if (byName) dupBy.push('name'); if (byPhone) dupBy.push('mobile number'); }
+      }
+    }
+    var row = Object.assign({ response_id: id, submitted_at: now_(), pilot: req.pilot ? 1 : 0, duration_sec: secs, device: dh, rid: rid, build: String(req.build || '').slice(0, 20),
+      flag_fast: secs !== '' && secs < CFG.FAST_SECONDS ? 1 : 0, flag_dup: dupOf ? 1 : 0, dup_of: dupOf ? dupOf + ' (same ' + dupBy.join(' and ') + ')' : '' }, derive_(a));
     DATA_KEYS.forEach(function (k) { row[k] = a[k] === undefined ? '' : a[k]; });
     append_(r, row);
-    var reg = { response_id: id, consent_at: now_(), p_name: ctx.names ? (a.p_name || '') : '' };
-    CONSENT.forEach(function (c) { reg[c[0]] = a[c[0]] || 0; });
-    append_(tab_(TABS.G, G_HEAD), reg);
+    var regRow = { response_id: id, consent_at: now_(), p_name: ctx.names ? (a.p_name || '') : '', p_phone: ctx.names && a.p_phone ? "'" + a.p_phone : '' };
+    CONSENT.forEach(function (c) { regRow[c[0]] = a[c[0]] || 0; });
+    append_(tab_(TABS.G, G_HEAD), regRow);
   } finally { lock.releaseLock(); }
-  log_('response', id);                                   // the event only, never the answers or the name
+  log_('response', id + (req.pilot ? ' (pilot link)' : ''));   // the event only, never the answers, the name or the number
   try { refresh_(); } catch (err) { log_('dashboard error', String(err && err.message || err)); }
   return { ok: true, id: id };
 }
@@ -376,59 +466,66 @@ function submit_(req) {
 function dash_() { var ss = ss_(); return ss.getSheetByName(TABS.D) || ss.insertSheet(TABS.D); }
 function pct_(n, d) { return d ? Math.round(1000 * n / d) / 10 + '%' : ''; }
 function refresh_() {
-  var resp = rows_(tab_(TABS.R, R_HEAD)), reg = rows_(tab_(TABS.G, G_HEAD)), n = resp.length;
-  var dpY = resp.filter(function (r) { return String(r.dp) === '1'; }).length;
-  var names = {}, dupes = [];
-  reg.forEach(function (r) { var k = String(r.p_name || '').toLowerCase().replace(/[^\p{L}]+/gu, ' ').trim(); if (!k) return; if (names[k]) dupes.push([names[k], r.response_id]); else names[k] = r.response_id; });
+  var resp = rows_(tab_(TABS.R, R_HEAD)), n = resp.length, outs = rows_(tab_(TABS.S, S_HEAD)).length;
+  var pilot = resp.filter(function (r) { return String(r.pilot) === '1'; }).length;
   var out = [
-    [CFG.TITLE + (isTest_() ? ' (TEST copy)' : ''), ''],
-    ['Updated', now_()],
-    ['Survey', on_('LIVE') ? 'OPEN' : 'CLOSED'],
-    ['Name register', on_('NAMES') ? 'ON' + (props_().getProperty('ETHICS_REF') ? ' (' + props_().getProperty('ETHICS_REF') + ')' : '') : 'OFF'],
-    ['', ''],
-    ['Responses received', n + ' of ' + CFG.TARGET + ' (' + pct_(n, CFG.TARGET) + ')'],
-    ['Dual practice: Yes', dpY + (n ? ' (' + pct_(dpY, n) + ')' : '')],
-    ['Dual practice: No', (n - dpY) + (n ? ' (' + pct_(n - dpY, n) + ')' : '')],
-    ['', ''],
-    ['Flags (for your decision; nothing is removed)', '']
+    [CFG.SHORT + (isTest_() ? ' (TEST copy)' : ''), '', ''],
+    ['Updated', now_(), ''],
+    ['Survey', on_('LIVE') ? 'OPEN' : 'CLOSED', ''],
+    ['Name register', on_('NAMES') ? 'ON' + (props_().getProperty('ETHICS_REF') ? ' (' + props_().getProperty('ETHICS_REF') + ')' : '') : 'OFF', ''],
+    ['', '', ''],
+    ['Responses received (main + pilot)', n + ' of ' + CFG.TARGET, pct_(n, CFG.TARGET)],
+    ['  through the main link', n - pilot, ''],
+    ['  through the pilot link', pilot, ''],
+    ['Screened out (under 1 month in post)', outs, 'not counted'],
+    ['', '', ''],
+    ['By department', 'Responses', 'Share']
   ];
+  var dept = fieldOf_('dept'), pgy = fieldOf_('pgy');
+  dept.codes.forEach(function (c) {
+    var k = resp.filter(function (r) { return String(r.dept) === String(c[0]); }).length;
+    out.push(['  ' + c[1], k, pct_(k, n)]);
+  });
+  out.push(['', '', ''], ['By year of residency', 'Responses', 'Share']);
+  pgy.codes.forEach(function (c) { var k = resp.filter(function (r) { return String(r.pgy) === String(c[0]); }).length; out.push(['  ' + c[1], k, pct_(k, n)]); });
+  out.push(['', '', ''], ['Flags (for your decision; nothing is removed)', '', '']);
   var flags = [];
   resp.forEach(function (r) {
-    if (String(r.flag_fast) === '1') flags.push([String(r.response_id), 'Finished in ' + r.duration_sec + ' seconds (under ' + CFG.FAST_SECONDS + ')']);
-    if (String(r.flag_straight) === '1') flags.push([String(r.response_id), 'All 21 rating items have the same answer']);
+    if (String(r.flag_fast) === '1') flags.push([String(r.response_id), 'Finished in ' + r.duration_sec + ' seconds (under ' + CFG.FAST_SECONDS + ')', '']);
+    if (String(r.flag_dup) === '1') flags.push([String(r.response_id), 'Repeat of ' + r.dup_of, '']);
   });
-  dupes.forEach(function (p) { flags.push([String(p[1]), 'Same name as ' + p[0] + ' in the register']); });
-  if (!flags.length) flags.push(['None', '']);
+  if (!flags.length) flags.push(['None', '', '']);
   out = out.concat(flags);
   var sh = dash_();
   if (sh.getMaxRows() < out.length + 2) sh.insertRowsAfter(sh.getMaxRows(), out.length + 2 - sh.getMaxRows());
-  if (sh.getMaxColumns() < 2) sh.insertColumnsAfter(sh.getMaxColumns(), 2 - sh.getMaxColumns());
+  if (sh.getMaxColumns() < 3) sh.insertColumnsAfter(sh.getMaxColumns(), 3 - sh.getMaxColumns());
   sh.clear();
-  sh.getRange(1, 1, out.length, 2).setValues(out);
-  return { n: n, dpYes: dpY, flags: flags[0][0] === 'None' ? 0 : flags.length };
+  sh.getRange(1, 1, out.length, 3).setValues(out);
+  return { n: n, pilot: pilot, out: outs, flags: flags[0][0] === 'None' ? 0 : flags.length };
 }
-function menuRefresh() { if (!piOnly_()) return; var r = refresh_(); ui_().alert('Dashboard updated', r.n + ' of ' + CFG.TARGET + ' responses. Flags: ' + r.flags + '.', ui_().ButtonSet.OK); }
+function menuRefresh() { if (!piOnly_()) return; var r = refresh_(); ui_().alert('Dashboard updated', r.n + ' of ' + CFG.TARGET + ' responses (' + r.pilot + ' through the pilot link). Screened out: ' + r.out + '. Flags: ' + r.flags + '.', ui_().ButtonSet.OK); }
 
-// ---------------------------------------------------------------- link and poster
+// ---------------------------------------------------------------- links and posters
 function deploymentId_() {
   var url = ScriptApp.getService().getUrl() || '';
   var m = /\/macros\/s\/([A-Za-z0-9_-]{20,})\/(exec|dev)/.exec(url);
   return m && m[2] === 'exec' ? m[1] : '';
 }
-function surveyLink_() { var d = deploymentId_(); return d ? CFG.APP_URL + '?d=' + d : ''; }
+function surveyLink_(pilot) { var d = deploymentId_(); return d ? CFG.APP_URL + '?d=' + d + (pilot ? '&pilot=1' : '') : ''; }
 function menuLink() {
   if (!piOnly_()) return;
-  var link = surveyLink_(), ui = ui_();
+  var link = surveyLink_(false), pl = surveyLink_(true), ui = ui_();
   if (!link) { ui.alert('Not deployed yet', 'Deploy the web app first: Deploy > New deployment > type Web app, Execute as Me, Who has access Anyone > Deploy. Then use this menu again.', ui.ButtonSet.OK); return; }
-  ui.alert('Survey link', 'Survey link (send or print this):\n' + link + '\n\nPrintable QR poster (open on a computer and print):\n' + link + '&poster=1' +
-    (on_('LIVE') ? '' : '\n\nThe survey is CLOSED: the link shows "closed" until you open it.') + (isTest_() ? '\n\nThis is the TEST copy: use this link only for practice.' : ''), ui.ButtonSet.OK);
+  ui.alert('Survey links', 'MAIN survey link (send or print this):\n' + link + '\n\nPILOT link (answers are marked as pilot and still count towards ' + CFG.TARGET + '):\n' + pl +
+    '\n\nPrintable QR posters (open on a computer and print):\nMain: ' + link + '&poster=1\nPilot: ' + pl + '&poster=1' +
+    (on_('LIVE') ? '' : '\n\nThe survey is CLOSED: the links show "closed" until you open it.') + (isTest_() ? '\n\nThis is the TEST copy: use these links only for practice.' : ''), ui.ButtonSet.OK);
 }
 
 // ---------------------------------------------------------------- switches
 function menuLive() {
   if (!piOnly_()) return;
   var ui = ui_(), open = on_('LIVE');
-  if (ui.alert(open ? 'Close the survey?' : 'Open the survey?', open ? 'The link will show "The survey is closed". Answers waiting on phones are kept there until you open it again.' : 'Anyone with the link can answer.', ui.ButtonSet.OK_CANCEL) !== ui.Button.OK) return;
+  if (ui.alert(open ? 'Close the survey?' : 'Open the survey?', open ? 'Both links will show "The survey is closed". Answers waiting on phones are kept there until you open it again.' : 'Anyone with a link can answer.', ui.ButtonSet.OK_CANCEL) !== ui.Button.OK) return;
   props_().setProperty('LIVE', open ? 'off' : 'on');
   log_('survey ' + (open ? 'closed' : 'opened'), '');
   refresh_();
@@ -438,76 +535,111 @@ function menuNames() {
   if (!piOnly_()) return;
   var ui = ui_(), P = props_();
   if (on_('NAMES')) {
-    if (ui.alert('Turn the name register OFF?', 'New responses will be consented by the four ticks only. Names already in the register stay there.', ui.ButtonSet.OK_CANCEL) !== ui.Button.OK) return;
+    if (ui.alert('Turn the name register OFF?', 'New responses will be consented by the four ticks only, with no name or mobile number (so repeat responses can no longer be spotted). Names already in the register stay there.', ui.ButtonSet.OK_CANCEL) !== ui.Button.OK) return;
     P.setProperty('NAMES', 'off'); log_('names off', ''); refresh_();
     ui.alert('Done', 'Name register is OFF.', ui.ButtonSet.OK);
     return;
   }
-  var r = ui.prompt('Turn the name register ON', 'Names are identifiers. Type the ethics committee approval or exemption reference that covers collecting names (for example ERC/2026/123).', ui.ButtonSet.OK_CANCEL);
+  var r = ui.prompt('Turn the name register ON', 'Names and mobile numbers are identifiers. Type the ethics approval reference that covers collecting them (for example UHS/IRB/2026/123).', ui.ButtonSet.OK_CANCEL);
   if (r.getSelectedButton() !== ui.Button.OK) return;
   var ref = String(r.getResponseText() || '').trim();
   if (ref.length < 3) { ui.alert('Not changed', 'No reference typed. The name register stays OFF.', ui.ButtonSet.OK); return; }
   P.setProperties({ NAMES: 'on', ETHICS_REF: ref.slice(0, 80) });
   log_('names on', 'reference ' + ref.slice(0, 80));
   refresh_();
-  ui.alert('Done', 'Name register is ON. The survey now asks each PG for a name, kept only in the hidden REGISTER tab.\n\nThe consent text says "anonymised data" for publications; your Methods should call the data confidential.', ui.ButtonSet.OK);
+  ui.alert('Done', 'Name register is ON. The survey asks each PG for a name and mobile number, kept only in the hidden REGISTER tab.', ui.ButtonSet.OK);
 }
 
-// ---------------------------------------------------------------- export for SPSS
+// ---------------------------------------------------------------- export for SPSS and Excel
 function csvCell_(v) { var s = v === undefined || v === null ? '' : String(v).replace(/[\r\n]+/g, ' '); return /[",]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
 function exportCols_() { return R_HEAD.filter(function (k) { return k !== 'device' && k !== 'rid' && k !== 'build'; }); }
 function colInfo_(k) {
   var f = fieldOf_(k), d = null, i;
   for (i = 0; i < DERIVED.length; i++) if (DERIVED[i].key === k) d = DERIVED[i];
-  var many = null;
-  FIELDS.forEach(function (x) { if (x.type === 'many') x.items.forEach(function (it) { if (it[0] === k) many = [x, it]; }); });
   if (k === 'response_id') return { label: 'Response number', str: true };
   if (k === 'submitted_at') return { label: 'Date and time received', str: true };
+  if (k === 'pilot') return { label: 'Came through the pilot link', codes: [[0, 'Main link'], [1, 'Pilot link']] };
   if (k === 'duration_sec') return { label: 'Seconds from consent to send' };
   if (k === 'flag_fast') return { label: 'Flag: finished in under ' + CFG.FAST_SECONDS + ' seconds', codes: [[0, 'No'], [1, 'Yes']] };
-  if (k === 'flag_straight') return { label: 'Flag: same answer to all 21 rating items', codes: [[0, 'No'], [1, 'Yes']] };
-  if (many) return { label: 'Effect: ' + many[1][1], codes: [[0, 'Not chosen'], [1, 'Chosen']] };
-  if (d) return { label: d.label, codes: d.codes };
-  return { label: (f.n ? (f.sec === 's2' ? 'CL' : 'JS') + f.n + '. ' : '') + f.label, codes: f.codes, str: f.type === 'text' };
+  if (k === 'flag_dup') return { label: 'Flag: same name or mobile number as an earlier response', codes: [[0, 'No'], [1, 'Yes']] };
+  if (k === 'dup_of') return { label: 'Earlier response with the same name or mobile number', str: true };
+  if (d) return { label: d.label, codes: d.codes, dec: /_mean$/.test(k) };
+  return { label: (f.n ? (f.sec === 's2' ? 'CL' : f.sec === 's3' ? 'TS' : f.sec === 's4' ? 'Q' : 'S5.') + f.n + '. ' : '') + f.label, codes: f.codes, str: f.type === 'text', dec: f.type === 'dec' };
 }
 function spsText_(s) { return "'" + String(s).replace(/'/g, "''").slice(0, 250) + "'"; }
+function cellText_(v) { if (v instanceof Date) v = Utilities.formatDate(v, TZ, 'yyyy-MM-dd HH:mm'); return v === undefined || v === null ? '' : String(v).replace(/[\r\n]+/g, ' '); }
 function buildExport_() {
   var cols = exportCols_(), rows = rows_(tab_(TABS.R, R_HEAD)), widths = {};
   var lines = [cols.join(',')];
-  rows.forEach(function (r) { lines.push(cols.map(function (k) { var v = r[k]; if (v instanceof Date) v = Utilities.formatDate(v, TZ, 'yyyy-MM-dd HH:mm'); var s = v === undefined ? '' : String(v).replace(/[\r\n]+/g, ' '); if (!widths[k] || s.length > widths[k]) widths[k] = s.length; return csvCell_(s); }).join(',')); });
+  rows.forEach(function (r) { lines.push(cols.map(function (k) { var s = cellText_(r[k]); if (!widths[k] || s.length > widths[k]) widths[k] = s.length; return csvCell_(s); }).join(',')); });
   var vars = [], vl = [], val = [];
   cols.forEach(function (k) {
     var ci = colInfo_(k);
-    vars.push('  ' + k + ' ' + (ci.str ? 'A' + Math.max(1, Math.min(255, widths[k] || 1)) : 'F' + Math.max(2, Math.min(40, widths[k] || 2)) + '.0'));
+    vars.push('  ' + k + ' ' + (ci.str ? 'A' + Math.max(1, Math.min(255, widths[k] || 1)) : 'F' + Math.max(4, Math.min(40, (widths[k] || 2) + 1)) + (ci.dec ? '.2' : '.0')));
     vl.push('  ' + k + ' ' + spsText_(ci.label));
     if (ci.codes) val.push('  ' + k + ' ' + ci.codes.map(function (c) { return c[0] + ' ' + spsText_(c[1]); }).join(' '));
   });
-  var sps = ['* ' + CFG.TITLE + ': SPSS syntax made by the workbook on ' + now_() + '.',
-    '* Put this file and DPS_data.csv in one folder and change the folder in the CD line below.',
-    '* Blank = not asked (for example dual practice details when dp = 0); SPSS reads these as system-missing.',
-    "CD 'C:/DPS'.",
-    "GET DATA /TYPE=TXT /FILE='DPS_data.csv' /ENCODING='UTF8' /ARRANGEMENT=DELIMITED /DELCASE=LINE /FIRSTCASE=2 /DELIMITERS=\",\" /QUALIFIER='\"'",
+  var sps = ['* ' + CFG.SHORT + ': SPSS syntax made by the workbook on ' + now_() + '.',
+    '* Put this file and STS_data.csv in one folder and change the folder in the CD line below.',
+    '* Blank = not asked (for example dept_other when dept is not 99); SPSS reads these as system-missing.',
+    "CD 'C:/STS'.",
+    "GET DATA /TYPE=TXT /FILE='STS_data.csv' /ENCODING='UTF8' /ARRANGEMENT=DELIMITED /DELCASE=LINE /FIRSTCASE=2 /DELIMITERS=\",\" /QUALIFIER='\"'",
     ' /VARIABLES='].concat(vars).concat(['.', 'VARIABLE LABELS']).concat(vl.map(function (x, i) { return x + (i === vl.length - 1 ? '.' : ' /'); }))
     .concat(val.length ? ['VALUE LABELS'].concat(val.map(function (x, i) { return x + (i === val.length - 1 ? '.' : ' /'); })) : [])
-    .concat(['EXECUTE.', "SAVE OUTFILE='DPS_data.sav'.", '']).join('\r\n');
+    .concat(['EXECUTE.', "SAVE OUTFILE='STS_data.sav'.", '']).join('\r\n');
   var cb = codebookRows_().filter(function (r) { return cols.indexOf(r[0]) >= 0; });
   var cbCsv = [C_HEAD.join(',')].concat(cb.map(function (r) { return r.map(csvCell_).join(','); })).join('\r\n') + '\r\n';
-  return { csv: lines.join('\r\n') + '\r\n', sps: sps, codebook: cbCsv, n: rows.length };
+  var table = [cols].concat(rows.map(function (r) { return cols.map(function (k) { return r[k] instanceof Date ? cellText_(r[k]) : (r[k] === undefined ? '' : r[k]); }); }));
+  return { csv: lines.join('\r\n') + '\r\n', sps: sps, codebook: cbCsv, n: rows.length, xlsx: xlsx_([['Responses', table], ['Codebook', [C_HEAD].concat(cb)]]) };
+}
+
+// A small .xlsx (Office Open XML) made with no library: inline strings, numbers as numbers, header row bold.
+function xmlEsc_(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ''); }
+function colName_(i) { var s = ''; i++; while (i > 0) { var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+function sheetXml_(table) {
+  var rows = table.map(function (r, ri) {
+    return '<row r="' + (ri + 1) + '">' + r.map(function (v, ci) {
+      var ref = colName_(ci) + (ri + 1), st = ri === 0 ? ' s="1"' : '';
+      if (v === '' || v === null || v === undefined) return '';
+      if (typeof v === 'number' && isFinite(v)) return '<c r="' + ref + '"' + st + '><v>' + v + '</v></c>';
+      return '<c r="' + ref + '" t="inlineStr"' + st + '><is><t xml:space="preserve">' + xmlEsc_(v) + '</t></is></c>';
+    }).join('') + '</row>';
+  }).join('');
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetData>' + rows + '</sheetData></worksheet>';
+}
+function xlsx_(sheets) {
+  var ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+    sheets.map(function (s, i) { return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join('') + '</Types>';
+  var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+  var wb = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' +
+    sheets.map(function (s, i) { return '<sheet name="' + xmlEsc_(s[0]) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join('') + '</sheets></workbook>';
+  var wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    sheets.map(function (s, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') +
+    '<Relationship Id="rId' + (sheets.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+  var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf/><xf fontId="1" applyFont="1"/></cellXfs></styleSheet>';
+  var X = 'application/xml';
+  var blobs = [Utilities.newBlob(ct, X, '[Content_Types].xml'), Utilities.newBlob(rels, X, '_rels/.rels'), Utilities.newBlob(wb, X, 'xl/workbook.xml'),
+    Utilities.newBlob(wbRels, X, 'xl/_rels/workbook.xml.rels'), Utilities.newBlob(styles, X, 'xl/styles.xml')];
+  sheets.forEach(function (s, i) { blobs.push(Utilities.newBlob(sheetXml_(s[1]), X, 'xl/worksheets/sheet' + (i + 1) + '.xml')); });
+  return Utilities.zip(blobs, 'STS_data.xlsx').setContentType('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 }
 function menuExport() {
   if (!piOnly_()) return;
-  var x = buildExport_(), folder = DriveApp.createFolder('DPS export ' + Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HHmm'));
-  folder.createFile('DPS_data.csv', x.csv, MimeType.CSV);
-  folder.createFile('DPS_syntax.sps', x.sps, MimeType.PLAIN_TEXT);
-  folder.createFile('DPS_codebook.csv', x.codebook, MimeType.CSV);
+  var x = buildExport_(), folder;
+  try { folder = DriveApp.createFolder('STS export ' + Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HHmm')); }
+  catch (e) { ui_().alert('Export needs Drive permission', 'Google refused to create the export folder: ' + String(e.message || e).slice(0, 300) + '\n\nIn Extensions > Apps Script > Project Settings, tick "Show appsscript.json", open it and add the line\n"https://www.googleapis.com/auth/drive",\nto oauthScopes. Save, then run the export again and allow access.', ui_().ButtonSet.OK); return; }
+  folder.createFile('STS_data.csv', x.csv, MimeType.CSV);
+  folder.createFile('STS_syntax.sps', x.sps, MimeType.PLAIN_TEXT);
+  folder.createFile('STS_codebook.csv', x.codebook, MimeType.CSV);
+  folder.createFile(x.xlsx);
   log_('export', x.n + ' responses');
-  ui_().alert('Export ready', x.n + ' responses exported, with no names.\n\nIn Google Drive, folder "' + folder.getName() + '":\n- DPS_data.csv\n- DPS_syntax.sps (open in SPSS, change the CD folder, Run All)\n- DPS_codebook.csv', ui_().ButtonSet.OK);
+  ui_().alert('Export ready', x.n + ' responses exported, with no names or mobile numbers.\n\nIn Google Drive, folder "' + folder.getName() + '":\n- STS_data.csv\n- STS_syntax.sps (open in SPSS, change the CD folder, Run All)\n- STS_codebook.csv\n- STS_data.xlsx (Excel: responses and codebook)', ui_().ButtonSet.OK);
 }
 
 // ---------------------------------------------------------------- erase test responses
 function menuErase() {
   if (!piOnly_()) return;
-  var ui = ui_(), r = ui.prompt('Erase all responses', 'This removes every response and every register row. A full copy of the workbook is made first.\n\nType ERASE to go on.', ui.ButtonSet.OK_CANCEL);
+  var ui = ui_(), r = ui.prompt('Erase all responses', 'This removes every response, every register row and the screened-out count. A full copy of the workbook is made first.\n\nType ERASE to go on.', ui.ButtonSet.OK_CANCEL);
   if (r.getSelectedButton() !== ui.Button.OK || String(r.getResponseText()).trim() !== 'ERASE') { ui.alert('Nothing erased', 'You did not type ERASE.', ui.ButtonSet.OK); return; }
   var ss = ss_(), copyName = ss.getName() + ' backup before erase ' + Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HHmm');
   try { DriveApp.getFileById(ss.getId()).makeCopy(copyName); }
@@ -515,7 +647,7 @@ function menuErase() {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   var n = 0;
   try {
-    [TABS.R, TABS.G].forEach(function (t) {
+    [TABS.R, TABS.G, TABS.S].forEach(function (t) {
       var sh = ss.getSheetByName(t); if (!sh) return;
       var lr = sh.getLastRow(); if (t === TABS.R) n = Math.max(0, lr - 1);
       if (lr > 1) sh.getRange(2, 1, lr - 1, sh.getMaxColumns()).clearContent();

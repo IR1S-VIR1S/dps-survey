@@ -463,7 +463,22 @@ const Utilities = {
   computeDigest(alg, s) { const h = crypto.createHash(alg); if (Array.isArray(s)) h.update(Buffer.from(s.map((b) => b & 255))); else h.update(s, 'utf8'); return [...h.digest()].map((b) => (b > 127 ? b - 256 : b)); },
   base64Decode(t) { return [...Buffer.from(String(t), 'base64')].map((b) => (b > 127 ? b - 256 : b)); },
   base64Encode(bytes) { return Buffer.from(bytes.map((b) => b & 255)).toString('base64'); },
-  newBlob(bytes, mime, name) { const b = { bytes: typeof bytes === 'string' ? [...Buffer.from(bytes, 'utf8')].map((x) => (x > 127 ? x - 256 : x)) : bytes.slice(), mime, name, getBytes: () => b.bytes.slice(), getContentType: () => b.mime, getName: () => b.name, isBlob: true }; return b; },
+  newBlob(bytes, mime, name) { const b = { bytes: typeof bytes === 'string' ? [...Buffer.from(bytes, 'utf8')].map((x) => (x > 127 ? x - 256 : x)) : bytes.slice(), mime, name, getBytes: () => b.bytes.slice(), getContentType: () => b.mime, getName: () => b.name, setContentType: (m) => { b.mime = m; return b; }, setName: (n) => { b.name = n; return b; }, getDataAsString: () => Buffer.from(b.bytes.map((x) => x & 255)).toString('utf8'), isBlob: true }; return b; },
+  // A real (stored, uncompressed) zip, as Utilities.zip makes a real one; entry names keep their folders.
+  zip(blobs, name) {
+    const crcT = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crcT[n] = c >>> 0; }
+    const crc = (buf) => { let c = 0xffffffff; for (const x of buf) c = crcT[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+    const parts = [], central = []; let off = 0;
+    for (const b of blobs) {
+      const data = Buffer.from(b.getBytes().map((x) => x & 255)), nm = Buffer.from(b.getName(), 'utf8'), c = crc(data);
+      const h = Buffer.alloc(30); h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(0, 6); h.writeUInt16LE(0, 8); h.writeUInt32LE(0, 10); h.writeUInt32LE(c, 14); h.writeUInt32LE(data.length, 18); h.writeUInt32LE(data.length, 22); h.writeUInt16LE(nm.length, 26); h.writeUInt16LE(0, 28);
+      parts.push(h, nm, data);
+      const cd = Buffer.alloc(46); cd.writeUInt32LE(0x02014b50, 0); cd.writeUInt16LE(20, 4); cd.writeUInt16LE(20, 6); cd.writeUInt32LE(c, 16); cd.writeUInt32LE(data.length, 20); cd.writeUInt32LE(data.length, 24); cd.writeUInt16LE(nm.length, 28); cd.writeUInt32LE(off, 42);
+      central.push(cd, nm); off += 30 + nm.length + data.length;
+    }
+    const cdBuf = Buffer.concat(central), end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(blobs.length, 8); end.writeUInt16LE(blobs.length, 10); end.writeUInt32LE(cdBuf.length, 12); end.writeUInt32LE(off, 16);
+    return Utilities.newBlob([...Buffer.concat(parts.concat([cdBuf, end]))].map((x) => (x > 127 ? x - 256 : x)), 'application/zip', name || 'Archive.zip');
+  },
   formatDate(d, tz, fmt) {
     const parts = {}; new Intl.DateTimeFormat('en-GB', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false, weekday: 'short' })
       .formatToParts(d).forEach((p) => { parts[p.type] = p.value; });

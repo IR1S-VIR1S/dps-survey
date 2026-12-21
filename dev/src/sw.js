@@ -1,5 +1,5 @@
 // Offline copy of the survey page. Answers never pass through this file: requests to the workbook go straight
-// to the network and are never cached. Only this survey's own old caches (dps-...) are cleared, never another
+// to the network and are never cached. Only this survey's own old caches (sts-... and the old dps-...) are cleared, never another
 // app's on the same site.
 const CACHE = '__CACHE__';
 const FILES = __FILES__;
@@ -7,7 +7,7 @@ self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k.indexOf('dps-') === 0).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && (k.indexOf('sts-') === 0 || k.indexOf('dps-') === 0)).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);

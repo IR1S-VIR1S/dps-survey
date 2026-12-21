@@ -16,6 +16,6 @@ copy.forEach((f) => fs.copyFileSync(path.join(src, f), path.join(out, f)));
 const files = ['./', 'index.html', 'app.js', 'app.css', 'logic.js', 'qrcode.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 const h = crypto.createHash('sha256'); files.slice(1).forEach((f) => h.update(fs.readFileSync(path.join(out, f))));
 const ver = h.digest('hex').slice(0, 12);
-fs.writeFileSync(path.join(out, 'sw.js'), fs.readFileSync(path.join(src, 'sw.js'), 'utf8').replace('__CACHE__', 'dps-' + ver).replace('__FILES__', JSON.stringify(files)));
+fs.writeFileSync(path.join(out, 'sw.js'), fs.readFileSync(path.join(src, 'sw.js'), 'utf8').replace('__CACHE__', 'sts-' + ver).replace('__FILES__', JSON.stringify(files)));
 const ap = path.join(out, 'app.js'); fs.writeFileSync(ap, fs.readFileSync(ap, 'utf8').replace("'__BUILD__'", "'" + ver + "'"));
 console.log('built', out, 'version', ver);

@@ -1,6 +1,6 @@
 {
-  "name": "PG Training Survey",
-  "short_name": "PG Survey",
+  "name": "PG Screen Time Survey",
+  "short_name": "Screen Time",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

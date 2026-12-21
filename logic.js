@@ -1,18 +1,20 @@
 // GENERATED from script/DPS_Survey.gs by dev/build.js. Do not edit by hand.
 'use strict';
 const CFG = {
-  VERSION: '1.0',
-  SCHEMA_VER: 1,
-  MENU: 'DP Survey',
-  SYSTEM: 'DPS',
-  ID_PREFIX: 'DPS-',
+  VERSION: '2.0',
+  SCHEMA_VER: 2,
+  MENU: 'Screen Time Survey',
+  SYSTEM: 'STS',
+  ID_PREFIX: 'STS-',
   ID_DIGITS: 4,
-  TARGET: 244,
+  TARGET: 157,
   AGE_MIN: 22,
   AGE_MAX: 45,
-  FAST_SECONDS: 180,
+  FAST_SECONDS: 240,
   TEXT_MAX: 80,
-  TITLE: 'Dual Practice and Its Effects on Clinical Training Quality',
+  HOURS_MAX: 24,
+  TITLE: 'Academic and Non-Academic Total Screen Time of Postgraduate Trainees and Its Impact on Their Clinical Training Quality',
+  SHORT: 'PG Screen Time Survey',
   INSTITUTION: 'Lahore General Hospital, Lahore',
   PI_NAME: 'Dr Muhammad Irfan Alam',
   CONTACT: 'Dr.Irfan@gmail.com',
@@ -23,7 +25,7 @@ const CFG = {
 const STEM = 'During your PG-ship year, how often do you experience these feelings or thoughts?';
 const LIKERT = [[5, 'Very often'], [4, 'Often'], [3, 'Sometimes'], [2, 'Rarely'], [1, 'Never']];
 
-// Item wording exactly as Annexure A (pilot vetted).
+// Item wording exactly as Annexure A of the revised synopsis.
 const CL_ITEMS = [
   'My clinical supervisors are enthusiastic about teaching and supervision.',
   'The clinical supervisors provide me with regular feedback.',
@@ -40,22 +42,30 @@ const CL_ITEMS = [
   'I have access to educational sessions and programmes that are relevant to my needs during my PG-ship.',
   'My clinical supervisors promote an atmosphere of mutual respect.'
 ];
-const JS_ITEMS = [
+const TS_ITEMS = [
   'I am proud of what I can do to help as a medical PG.',
   'I believe I can make a difference through my work.',
   'I believe that I am a success as a medical PG.',
   'I am happy that I chose to do this work.',
-  'My PG-ship work makes me feel satisfied on my strengths and weaknesses to ensure my professional development.',
+  'My PG-ship work makes me feel satisfied.',
   'My ability to keep up with clinical techniques and protocols makes me feel pleased.',
   'My PG-ship experience met my expectation.'
 ];
 
+// The 17 clinical departments named in the inclusion criteria, then Other.
+const DEPTS = [[1, 'Medicine'], [2, 'Surgery'], [3, 'Obstetrics & Gynaecology'], [4, 'Paediatrics'], [5, 'Pulmonology'], [6, 'Neurology'],
+  [7, 'Nephrology'], [8, 'Psychiatry'], [9, 'Dermatology'], [10, 'Neurosurgery'], [11, 'Orthopaedics'], [12, 'Plastic Surgery'], [13, 'Urology'],
+  [14, 'Ophthalmology'], [15, 'ENT'], [16, 'Anaesthesia'], [17, 'Radiology'], [99, 'Other']];
+const WEEKLY = [[0, 'None'], [1, 'Less than 1 hour a week'], [2, '1 to 3 hours a week'], [3, '4 to 6 hours a week'], [4, '7 to 9 hours a week'], [5, '10 hours a week or more']];
+
 const SECTIONS = [
+  { id: 'screen', title: 'Before you start' },
   { id: 'consent', title: 'Information and consent' },
-  { id: 's1', title: 'Section 1: About you' },
-  { id: 's2', title: 'Section 2: Clinical supervision quality', stem: STEM, note: '1 = Never, 5 = Very often' },
-  { id: 's3', title: 'Section 3: Job satisfaction', stem: STEM, note: '1 = Never, 5 = Very often' },
-  { id: 's4', title: 'Section 4: Dual practice / moonlighting / double job' }
+  { id: 's1', title: 'Section 1: Demographic information' },
+  { id: 's2', title: 'Section 2: Clinical learning and supervision', stem: STEM, note: '1 = Never, 5 = Very often' },
+  { id: 's3', title: 'Section 3: Training satisfaction', stem: STEM, note: '1 = Never, 5 = Very often' },
+  { id: 's4', title: 'Section 4: Screen time' },
+  { id: 's5', title: 'Section 5: Non-screen academic and recreational time' }
 ];
 
 // Consent statements, as Annexure B section 6.
@@ -66,70 +76,97 @@ const CONSENT = [
   ['con_publish', 'I give permission for my anonymised data to be used in research publications.']
 ];
 
-const yes_ = function (a, k) { return String(a[k]) === '1'; };
 const FIELDS = [].concat(
+  [{ key: 'elig_month', sec: 'screen', label: 'Have you been in your current training post for at least 1 month?', type: 'one', codes: [[1, 'Yes'], [0, 'No']] }],
   CONSENT.map(function (c) { return { key: c[0], sec: 'consent', label: c[1], type: 'tick', store: 'register' }; }),
   [{ key: 'p_name', sec: 'consent', label: 'Your name', type: 'name', store: 'register', show: function (a, ctx) { return !!(ctx && ctx.names); },
-    hint: 'Kept in a separate, locked register. It never appears with your answers.' }],
+    hint: 'Kept in a separate, locked register. It never appears with your answers.' },
+   { key: 'p_phone', sec: 'consent', label: 'Your mobile number', type: 'phone', store: 'register', show: function (a, ctx) { return !!(ctx && ctx.names); },
+    hint: 'For example 03001234567. Kept with your name only.' }],
   [
     { key: 'age', sec: 's1', label: 'Age (years)', type: 'int', min: CFG.AGE_MIN, max: CFG.AGE_MAX },
     { key: 'gender', sec: 's1', label: 'Gender', type: 'one', codes: [[1, 'Male'], [2, 'Female']] },
     { key: 'marital', sec: 's1', label: 'Marital status', type: 'one', codes: [[1, 'Single'], [2, 'Married']] },
-    { key: 'program', sec: 's1', label: 'Current residency programme', type: 'one', codes: [[1, 'MD/MS'], [2, 'FCPS'], [3, 'Clinical Diploma']] },
-    { key: 'specialty', sec: 's1', label: 'Postgraduation specialty', type: 'one', codes: [[1, 'Internal Medicine'], [2, 'Surgery'], [3, 'Paediatrics'], [4, 'Obstetrics/Gynaecology'], [9, 'Other']] },
-    { key: 'specialty_other', sec: 's1', label: 'Other specialty (please specify)', type: 'text', show: function (a) { return String(a.specialty) === '9'; } },
-    { key: 'pgy', sec: 's1', label: 'Year of residency', type: 'one', codes: [[1, 'PGY-1'], [2, 'PGY-2'], [3, 'PGY-3'], [4, 'PGY-4'], [5, 'PGY-5']] },
-    { key: 'hospital', sec: 's1', label: 'Hospital name (optional)', type: 'text', opt: true }
+    { key: 'program', sec: 's1', label: 'Current postgraduation programme', type: 'one', codes: [[1, 'MD/MS'], [2, 'FCPS'], [3, 'Clinical Diploma']] },
+    { key: 'dept', sec: 's1', label: 'Postgraduation specialty', type: 'one', codes: DEPTS },
+    { key: 'dept_other', sec: 's1', label: 'Other specialty (please specify)', type: 'text', show: function (a) { return String(a.dept) === '99'; } },
+    { key: 'pgy', sec: 's1', label: 'Year of residency', type: 'one', codes: [[1, 'PGY-1'], [2, 'PGY-2'], [3, 'PGY-3'], [4, 'PGY-4'], [5, 'PGY-5']] }
   ],
   CL_ITEMS.map(function (t, i) { return { key: 'cl' + (i + 1), sec: 's2', n: i + 1, label: t, type: 'likert', codes: LIKERT }; }),
-  JS_ITEMS.map(function (t, i) { return { key: 'js' + (i + 1), sec: 's3', n: i + 1, label: t, type: 'likert', codes: LIKERT }; }),
+  TS_ITEMS.map(function (t, i) { return { key: 'ts' + (i + 1), sec: 's3', n: i + 1, label: t, type: 'likert', codes: LIKERT }; }),
   [
-    { key: 'dp', sec: 's4', label: 'Do you engage in moonlighting (private practice / locum work)?', type: 'one', codes: [[1, 'Yes'], [0, 'No']],
-      hint: 'If No, you can send the survey straight away.' },
-    { key: 'dp_hours', sec: 's4', label: 'Average hours spent moonlighting per week', type: 'int', min: 1, unit: 'hours a week', show: function (a) { return yes_(a, 'dp'); } },
-    { key: 'dp_reason', sec: 's4', label: 'Primary reason for moonlighting / dual practice', type: 'one',
-      codes: [[1, 'Financial need'], [2, 'Skill development'], [3, 'Career networking'], [4, 'Clinic owner'], [9, 'Other']], show: function (a) { return yes_(a, 'dp'); } },
-    { key: 'dp_reason_other', sec: 's4', label: 'Other reason (please specify)', type: 'text', show: function (a) { return yes_(a, 'dp') && String(a.dp_reason) === '9'; } },
-    { key: 'dp_income', sec: 's4', label: 'Estimated monthly income from dual practice (PKR)', type: 'int', min: 0, unit: 'PKR a month', show: function (a) { return yes_(a, 'dp'); } },
-    { key: 'dp_eff', sec: 's4', label: 'How does moonlighting affect your residency duties? You may choose more than one.', type: 'many', alone: 'dp_eff_none',
-      items: [['dp_eff_focus', 'Improves focus'], ['dp_eff_none', 'No impact'], ['dp_eff_fatigue', 'Causes fatigue/stress'], ['dp_eff_hinder', 'Hinders learning'], ['dp_eff_other', 'Other']],
-      show: function (a) { return yes_(a, 'dp'); } },
-    { key: 'dp_eff_other_txt', sec: 's4', label: 'Other effect (please specify)', type: 'text', show: function (a) { return yes_(a, 'dp') && yes_(a, 'dp_eff_other'); } }
+    { key: 'q1_total', sec: 's4', n: 1, label: 'Over the past 7 days, on average, how many total hours per day did you spend using screens (smartphone, tablet, computer, TV) for any purpose?',
+      type: 'one', codes: [[1, '2 hours or less'], [2, 'More than 2 to 5 hours'], [3, 'More than 5 hours']] },
+    { key: 'q2_nonacad', sec: 's4', n: 2, label: 'Over the past 7 days, on average, how many hours per day did you spend on non-academic (recreational) screen use (i.e., non-academic, non-clinical activities such as social media, YouTube/Netflix, gaming, and general browsing)?',
+      type: 'one', codes: [[1, '2 hours or less'], [2, 'More than 2 to 4 hours'], [3, 'More than 4 to 6 hours'], [4, 'More than 6 hours']] },
+    { key: 'q3_acad', sec: 's4', n: 3, label: 'Over the past 7 days, on average, how many hours per day did you spend on academic / work related screen use (e.g. EMR, reading articles, online CMEs, preparing presentations, reading PDFs)?',
+      type: 'one', codes: [[1, 'Less than 1 hour'], [2, '1 to 2 hours'], [3, 'More than 2 to 5 hours'], [4, 'More than 5 hours']] },
+    { key: 'q4_bed', sec: 's4', n: 4, label: 'When you use screens before sleep, for how long do you usually use them after getting into bed?',
+      type: 'one', codes: [[1, 'Less than 15 minutes'], [2, '15 to 30 minutes'], [3, '30 to 60 minutes'], [4, '1 to 2 hours'], [5, 'More than 2 hours']] },
+    { key: 'q5a_dev_acad', sec: 's4', n: 5, label: 'From your phone: academic / work-related apps (e.g., PDF readers, learning platforms, medical-education apps, EMR-related apps, productivity tools used for study or clinical work)',
+      type: 'dec', min: 0, max: CFG.HOURS_MAX, unit: 'hours a day',
+      hint: 'Open your phone\u2019s built-in "Screen Time" (iPhone) or "Digital Wellbeing" (Android) and give the average hours per day over the past week. 1 hour 30 minutes = 1.5 (or type 1:30).' },
+    { key: 'q5b_dev_total', sec: 's4', label: 'From your phone: total screen time (as shown in "Daily Average" or "Total Screen Time" on your device over the past 7 days)',
+      type: 'dec', min: 0, max: CFG.HOURS_MAX, unit: 'hours a day' }
+  ],
+  [
+    { key: 's5_study', sec: 's5', n: 1, label: 'During a typical week, outside of scheduled college/clinical hours, how many hours per day on average do you spend on academic or clinical study that does NOT involve any screen (e.g., reading printed textbooks or notes, solving questions on paper, using physical flashcards, attending non-digital study groups or tutorials)?',
+      type: 'one', codes: [[0, 'None'], [1, 'Less than 1 hour per day'], [2, '1 to 2 hours per day'], [3, '3 to 4 hours per day'], [4, '5 to 6 hours per day']] },
+    { key: 's5_phys', sec: 's5', label: 'How much time do you spend on physical recreation? (walking, sports, exercise)', type: 'one', codes: WEEKLY },
+    { key: 's5_social', sec: 's5', label: 'How much time do you spend on social recreation? (meeting friends, family time)', type: 'one', codes: WEEKLY },
+    { key: 's5_creative', sec: 's5', label: 'How much time do you spend on creative hobbies? (reading, drawing, music, crafts)', type: 'one', codes: WEEKLY },
+    { key: 's5_other', sec: 's5', label: 'How much time do you spend on other non-screen leisure activities? (prayer, volunteering, attending events)', type: 'one', codes: WEEKLY }
   ]
 );
 
 // Values the workbook works out; never typed.
 const DERIVED = [
-  { key: 'cl_total', label: 'Clinical learning total (14 to 70)' },
-  { key: 'cl_cat', label: 'Clinical learning category (printed cut-off)', codes: [[0, 'Inadequate (14 to 23)'], [1, 'Adequate (24 to 70)']] },
-  { key: 'js_total', label: 'Job satisfaction total (7 to 35)' },
-  { key: 'js_cat', label: 'Job satisfaction category (printed cut-off)', codes: [[0, 'Dissatisfied (7 to 12)'], [1, 'Satisfied (13 to 35)']] },
-  { key: 'dp_hours_band', label: 'Dual practice hours a week, band', codes: [[1, 'Under 10'], [2, '10 to 19'], [3, '20 to 29'], [4, '30 or more']] },
-  { key: 'dp_income_band', label: 'Dual practice monthly income, band (PKR)', codes: [[1, 'Under 20,000'], [2, '20,000 to 49,999'], [3, '50,000 to 99,999'], [4, '100,000 or more']] }
+  { key: 'cl_sum', label: 'Clinical learning and supervision, sum of 14 items (14 to 70)' },
+  { key: 'cl_mean', label: 'Clinical learning and supervision, mean score (1 to 5)' },
+  { key: 'ts_sum', label: 'Training satisfaction, sum of 7 items (7 to 35)' },
+  { key: 'ts_mean', label: 'Training satisfaction, mean score (1 to 5)' },
+  { key: 'nonacad_excess', label: 'Non-academic screen time more than 2 hours a day', codes: [[0, 'Normal (2 hours or less)'], [1, 'Excessive (more than 2 hours)']] }
 ];
 
 function fieldOf_(key) { for (var i = 0; i < FIELDS.length; i++) if (FIELDS[i].key === key) return FIELDS[i]; return null; }
 function shown_(f, a, ctx) { return !f.show || !!f.show(a, ctx); }
 function blank_(v) { return v === undefined || v === null || String(v).trim() === ''; }
 function hasCode_(f, v) { for (var i = 0; i < f.codes.length; i++) if (String(f.codes[i][0]) === String(v)) return true; return false; }
-// The keys one field stores: a "many" field stores one 0/1 key per choice.
-function keysOf_(f) { return f.type === 'many' ? f.items.map(function (x) { return x[0]; }) : [f.key]; }
+function keysOf_(f) { return [f.key]; }
+function codeText_(f, v) { for (var i = 0; i < f.codes.length; i++) if (String(f.codes[i][0]) === String(v)) return f.codes[i][1]; return ''; }
 
-// Keeps only what a visible field may hold, in clean types. Hidden fields are dropped, so a "No" to dual practice
-// can never carry hours or income left over from an earlier "Yes".
+// Hours typed as 1.5, 1,5 or 1:30 become a number with at most two decimals; anything else gives NaN.
+function hours_(v) {
+  var s = String(v).trim().replace(/\s+/g, '');
+  var m = /^(\d{1,2}):([0-5]\d)$/.exec(s);
+  if (m) return Math.round((Number(m[1]) + Number(m[2]) / 60) * 100) / 100;
+  s = s.replace(',', '.');
+  if (!/^\d{1,2}(\.\d{1,2})?$|^\.\d{1,2}$/.test(s)) return NaN;
+  return Math.round(Number(s) * 100) / 100;
+}
+// Pakistani mobile numbers in any usual form (0300 1234567, +92 300 1234567, 923001234567) become 03001234567.
+function phone_(v) {
+  var s = String(v).replace(/[\s\-()]/g, '');
+  if (/^\+92/.test(s)) s = '0' + s.slice(3); else if (/^0092/.test(s)) s = '0' + s.slice(4); else if (/^92\d{10}$/.test(s)) s = '0' + s.slice(2);
+  else if (/^3\d{9}$/.test(s)) s = '0' + s;
+  return /^03\d{9}$/.test(s) ? s : '';
+}
+
+// Keeps only what a visible field may hold, in clean types. Hidden fields are dropped.
 function clean_(a, ctx) {
   a = a || {};
   var out = {};
   FIELDS.forEach(function (f) {
-    if (f.type === 'many') { f.items.forEach(function (x) { out[x[0]] = String(a[x[0]]) === '1' ? 1 : 0; }); return; }
     var v = a[f.key];
     if (blank_(v)) return;
     if (f.type === 'tick') { if (String(v) === '1' || v === true) out[f.key] = 1; return; }
     if (f.type === 'text' || f.type === 'name') { out[f.key] = String(v).replace(/\s+/g, ' ').trim(); return; }
+    if (f.type === 'phone') { out[f.key] = phone_(v) || String(v).trim(); return; }
+    if (f.type === 'dec') { var h = hours_(v); out[f.key] = isNaN(h) ? String(v).trim() : h; return; }
     var s = String(v).trim().replace(/,/g, '');
     out[f.key] = /^-?\d+$/.test(s) ? Number(s) : s;
   });
-  FIELDS.forEach(function (f) { if (!shown_(f, out, ctx)) keysOf_(f).forEach(function (k) { delete out[k]; }); });
+  FIELDS.forEach(function (f) { if (!shown_(f, out, ctx)) delete out[f.key]; });
   return out;
 }
 
@@ -140,46 +177,45 @@ function validate_(a, ctx, sec) {
     if (sec && f.sec !== sec) return;
     if (!shown_(f, a, ctx)) return;
     var v = a[f.key];
-    if (f.type === 'many') {
-      var on = f.items.filter(function (x) { return String(a[x[0]]) === '1'; }).map(function (x) { return x[0]; });
-      if (!on.length) e[f.key] = 'Choose at least one.';
-      else if (f.alone && on.indexOf(f.alone) >= 0 && on.length > 1) e[f.key] = '"No impact" cannot be chosen with another effect.';
-      return;
-    }
     if (blank_(v)) { if (!f.opt) e[f.key] = f.type === 'tick' ? 'Tick to agree, or close this page if you do not wish to take part.' : f.type === 'likert' || f.type === 'one' ? 'Choose one.' : 'Please fill this in.'; return; }
     var s = String(v).trim();
     if (f.type === 'tick') { if (s !== '1' && s !== 'true') e[f.key] = 'Tick to agree.'; return; }
     if (f.type === 'name') { if (!/^[\p{L}][\p{L} .'-]{1,59}$/u.test(s)) e[f.key] = 'Write your name in letters (2 to 60).'; return; }
+    if (f.type === 'phone') { if (!phone_(s)) e[f.key] = 'A Pakistani mobile number, for example 03001234567.'; return; }
     if (f.type === 'text') { if (s.length > CFG.TEXT_MAX) e[f.key] = 'Keep it to ' + CFG.TEXT_MAX + ' characters.'; return; }
+    if (f.type === 'dec') {
+      var h = hours_(s);
+      if (isNaN(h)) e[f.key] = 'Hours as a number, for example 2.5 or 2:30.';
+      else if (h < f.min || h > f.max) e[f.key] = 'Between ' + f.min + ' and ' + f.max + ' hours.';
+      return;
+    }
     if (f.type === 'int') {
       var t = s.replace(/,/g, '');
       if (!/^\d+$/.test(t) || !Number.isSafeInteger(Number(t))) { e[f.key] = 'Whole number only.'; return; }
       var n = Number(t);
-      if (f.min !== undefined && n < f.min) e[f.key] = f.max !== undefined ? 'Between ' + f.min + ' and ' + f.max + '.' : 'At least ' + f.min + '.';
+      if (f.min !== undefined && n < f.min) e[f.key] = 'Between ' + f.min + ' and ' + f.max + '.';
       else if (f.max !== undefined && n > f.max) e[f.key] = 'Between ' + f.min + ' and ' + f.max + '.';
       return;
     }
     if ((f.type === 'one' || f.type === 'likert') && !hasCode_(f, s)) e[f.key] = 'Choose one of the options.';
   });
+  // Cross-field checks (same on the page and in the workbook).
+  if ((!sec || sec === 'screen') && String(a.elig_month) === '0') e.elig_month = 'This survey is for PGs who have been in their current post for at least 1 month.';
+  if ((!sec || sec === 's4') && !e.q5a_dev_acad && !e.q5b_dev_total && !blank_(a.q5a_dev_acad) && !blank_(a.q5b_dev_total) && hours_(a.q5a_dev_acad) > hours_(a.q5b_dev_total))
+    e.q5a_dev_acad = 'Academic apps cannot be more than your total screen time.';
   return e;
 }
 
-function sum_(a, prefix, n) {
+function scores_(a, prefix, n) {
   var t = 0;
-  for (var i = 1; i <= n; i++) { var v = Number(a[prefix + i]); if (!(v >= 1 && v <= 5) || Math.floor(v) !== v) return ''; t += v; }
-  return t;
+  for (var i = 1; i <= n; i++) { var v = Number(a[prefix + i]); if (!(v >= 1 && v <= 5) || Math.floor(v) !== v) return ['', '']; t += v; }
+  return [t, Math.round(100 * t / n) / 100];
 }
-function hoursBand_(h) { h = Number(h); return h < 10 ? 1 : h < 20 ? 2 : h < 30 ? 3 : 4; }
-function incomeBand_(p) { p = Number(p); return p < 20000 ? 1 : p < 50000 ? 2 : p < 100000 ? 3 : 4; }
-// Totals and the printed cut-offs (synopsis, operational definitions); bands only for dual practitioners.
+// Sums and mean factor scores (Zhao et al. 2023 report factor means; the synopsis analyses them as continuous scores).
 function derive_(a) {
-  var cl = sum_(a, 'cl', CL_ITEMS.length), js = sum_(a, 'js', JS_ITEMS.length), dp = String(a.dp) === '1';
-  return {
-    cl_total: cl, cl_cat: cl === '' ? '' : (cl <= 23 ? 0 : 1),
-    js_total: js, js_cat: js === '' ? '' : (js <= 12 ? 0 : 1),
-    dp_hours_band: dp && !blank_(a.dp_hours) ? hoursBand_(a.dp_hours) : '',
-    dp_income_band: dp && !blank_(a.dp_income) ? incomeBand_(a.dp_income) : ''
-  };
+  var cl = scores_(a, 'cl', CL_ITEMS.length), ts = scores_(a, 'ts', TS_ITEMS.length);
+  return { cl_sum: cl[0], cl_mean: cl[1], ts_sum: ts[0], ts_mean: ts[1],
+    nonacad_excess: blank_(a.q2_nonacad) ? '' : (Number(a.q2_nonacad) > 1 ? 1 : 0) };
 }
 function sectionKeys_(sec) { var out = []; FIELDS.forEach(function (f) { if (f.sec === sec) out = out.concat(keysOf_(f)); }); return out; }
 
