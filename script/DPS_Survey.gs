@@ -12,7 +12,7 @@
  */
 
 const CFG = {
-  VERSION: '3.2',
+  VERSION: '3.3',
   SCHEMA_VER: 2,
   MENU: 'Screen Time Survey',
   SYSTEM: 'STS',
@@ -226,11 +226,12 @@ function formHtml_(a, o) {
     h.push('<p>Signature: ' + (o.online ? '<span class="u">given online by ticking the boxes and sending the form</span>' : line) + '</p>');
     h.push('<p>Date: ' + (o.date ? '<span class="u">' + esc_(o.date) + '</span>' : line) + '</p>');
     h.push('<p class="sg">' + esc_(FORM_B.researcherLabel) + ' ' + esc_(FORM_B.researcher) + '</p><p>Signature: ' + line + '</p><p>Date: ' + line + '</p></div></div>');
-    // Double-sided printing: the back of the consent sheet stays empty, so the proforma starts on a fresh sheet.
-    if (o.duplex !== false && o.proforma !== false) h.push('<div class="pf blankpg">&nbsp;</div>');
+    // Double-sided printing: consent (1 page) + proforma (3 pages) = 2 sheets per trainee, so trainees never share a sheet.
   }
   if (o.proforma !== false) {
-    h.push('<div class="pf">' + (o.ref ? '<p class="ref">' + esc_(o.ref) + '</p>' : '') + '<h2>' + esc_(FORM_A.title) + '</h2><p>' + esc_(FORM_A.note) + '</p>');
+    // Proforma on 3 pages: S1 + S2 | S3 + S4 Q1-4 | S4 Q5 + S5.
+    var page = function () { h.push('</div><div class="pf pfc">' + (o.ref ? '<p class="ref">' + esc_(o.ref) + '</p>' : '')); };
+    h.push('<div class="pf pfc">' + (o.ref ? '<p class="ref">' + esc_(o.ref) + '</p>' : '') + '<h2>' + esc_(FORM_A.title) + '</h2><p>' + esc_(FORM_A.note) + '</p>');
     h.push('<h3>' + esc_(FORM_A.s1) + '</h3>');
     var opts = function (k, labels) { var cs = codesOf(k); return labels.map(function (l, i) { return box(is(k, cs[i])) + ' ' + esc_(l); }).join('&nbsp;&nbsp;'); };
     h.push('<p>1.&nbsp; Age: ' + (a.age ? '<span class="u">' + esc_(a.age) + '</span>' : '______') + ' years</p>');
@@ -247,8 +248,7 @@ function formHtml_(a, o) {
       items.forEach(function (t, i) { h.push('<tr><td>' + (i + 1) + '.</td><td>' + esc_(t) + '</td>' + [5, 4, 3, 2, 1].map(function (v) { return '<td class="c">' + (is(prefix + (i + 1), v) ? '\u2713' : '') + '</td>'; }).join('') + '</tr>'); });
       h.push('</table>');
     };
-    var page = function () { h.push('</div><div class="pf">' + (o.ref ? '<p class="ref">' + esc_(o.ref) + '</p>' : '')); };
-    page(); grid(FORM_A.s2, FORM_A.cl, 'cl'); page(); grid(FORM_A.s3, FORM_A.ts, 'ts');
+    grid(FORM_A.s2, FORM_A.cl, 'cl'); page(); grid(FORM_A.s3, FORM_A.ts, 'ts');
     h.push('<h3>' + esc_(FORM_A.s4) + '</h3>');
     FORM_A.q4.forEach(function (q, i) { h.push('<div class="keep"><p>' + (i + 1) + '.&nbsp; ' + esc_(q[1]) + '</p><p class="opts">' + opts(q[0], q[2]) + '</p></div>'); });
     page();
@@ -383,7 +383,7 @@ const MENU_ITEMS = [
   ['PI: set the web app address', 'menuWebApp'],
   ['PI: automatic updates on or off', 'menuAuto']
 ];
-const RELEASE_NOTE = 'Version 3.2: printing for double-sided printers: each trainee gets 3 sheets (consent with a blank back, then the proforma on 4 pages), so two trainees never share a sheet. Version 3.1: the consent form prints on one A4 page. Version 3.0: Data tab in the PI app (answers without names or numbers, for live statistics on the phone). Version 2.9: the PI app forms list shows names and can be filtered by pilot or main link, or searched. Version 2.8: the PI app prints filled forms: each trainee\u2019s consent form and proforma together, one at a time or all at once. Version 2.7: printable proforma (Annexure A of the ASRB synopsis, word for word): blank for hard copies, a filled copy for each trainee after sending, and "PI: printable forms for the board (PDF)" makes consent plus proforma for every response in Drive. Version 2.6: the consent screen is Annexure B of the ASRB synopsis word for word, and can be printed (filled in, or blank for hard copies). Version 2.5: "PI: set the web app address": paste the Web app URL from Deploy > Manage deployments once, and every link (survey, pilot, debug, PI app) uses it. Fixes links that showed "Page not found". Version 2.4: the PI app connects by its link alone, no code: "PI: my phone app link" gives a private link; "PI: disconnect all phones" makes it stop working. Version 2.3: PI phone app (dashboard and link sharing). Connect a phone once with a code from "PI: connect my phone"; the app shows counts, flags and the links, never names or mobile numbers. Version 2.2: debug link for testing (works even when the survey is closed; answers go to a separate DEBUG tab, are never counted or exported, and no name or mobile number is kept; the page shows the worked-out scores after each test). Version 2.1: updates now install themselves every hour (switch in the menu); the Dashboard shows the script version. Version 2.0 replaced the dual-practice survey with the screen time study: 1-month screening question, consent with name and mobile number, Sections 1 to 5 of the revised Annexure A, pilot link, factor sums and means, flags for fast and repeat responses, dashboard by department and PGY, SPSS and Excel export.';
+const RELEASE_NOTE = 'Version 3.3: the proforma now prints on 3 pages, so each trainee is 4 pages, exactly 2 double-sided sheets (consent backed by proforma page 1, then pages 2 and 3), with no blank pages. Version 3.2: duplex layout. Version 3.1: the consent form prints on one A4 page. Version 3.0: Data tab in the PI app (answers without names or numbers, for live statistics on the phone). Version 2.9: the PI app forms list shows names and can be filtered by pilot or main link, or searched. Version 2.8: the PI app prints filled forms: each trainee\u2019s consent form and proforma together, one at a time or all at once. Version 2.7: printable proforma (Annexure A of the ASRB synopsis, word for word): blank for hard copies, a filled copy for each trainee after sending, and "PI: printable forms for the board (PDF)" makes consent plus proforma for every response in Drive. Version 2.6: the consent screen is Annexure B of the ASRB synopsis word for word, and can be printed (filled in, or blank for hard copies). Version 2.5: "PI: set the web app address": paste the Web app URL from Deploy > Manage deployments once, and every link (survey, pilot, debug, PI app) uses it. Fixes links that showed "Page not found". Version 2.4: the PI app connects by its link alone, no code: "PI: my phone app link" gives a private link; "PI: disconnect all phones" makes it stop working. Version 2.3: PI phone app (dashboard and link sharing). Connect a phone once with a code from "PI: connect my phone"; the app shows counts, flags and the links, never names or mobile numbers. Version 2.2: debug link for testing (works even when the survey is closed; answers go to a separate DEBUG tab, are never counted or exported, and no name or mobile number is kept; the page shows the worked-out scores after each test). Version 2.1: updates now install themselves every hour (switch in the menu); the Dashboard shows the script version. Version 2.0 replaced the dual-practice survey with the screen time study: 1-month screening question, consent with name and mobile number, Sections 1 to 5 of the revised Annexure A, pilot link, factor sums and means, flags for fast and repeat responses, dashboard by department and PGY, SPSS and Excel export.';
 function exports_() {
   return { VERSION: CFG.VERSION, RELEASE_NOTE: RELEASE_NOTE, SCHEMA_VER: CFG.SCHEMA_VER, MENU: CFG.MENU, MENU_ITEMS: MENU_ITEMS,
     setup: setup, setupQuiet: setupQuiet, doPost: doPost, doGet: doGet, menuRefresh: menuRefresh, menuLink: menuLink, menuExport: menuExport,

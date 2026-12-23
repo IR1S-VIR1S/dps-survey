@@ -1,7 +1,7 @@
 // GENERATED from script/DPS_Survey.gs by dev/build.js. Do not edit by hand.
 'use strict';
 const CFG = {
-  VERSION: '3.2',
+  VERSION: '3.3',
   SCHEMA_VER: 2,
   MENU: 'Screen Time Survey',
   SYSTEM: 'STS',
@@ -215,11 +215,12 @@ function formHtml_(a, o) {
     h.push('<p>Signature: ' + (o.online ? '<span class="u">given online by ticking the boxes and sending the form</span>' : line) + '</p>');
     h.push('<p>Date: ' + (o.date ? '<span class="u">' + esc_(o.date) + '</span>' : line) + '</p>');
     h.push('<p class="sg">' + esc_(FORM_B.researcherLabel) + ' ' + esc_(FORM_B.researcher) + '</p><p>Signature: ' + line + '</p><p>Date: ' + line + '</p></div></div>');
-    // Double-sided printing: the back of the consent sheet stays empty, so the proforma starts on a fresh sheet.
-    if (o.duplex !== false && o.proforma !== false) h.push('<div class="pf blankpg">&nbsp;</div>');
+    // Double-sided printing: consent (1 page) + proforma (3 pages) = 2 sheets per trainee, so trainees never share a sheet.
   }
   if (o.proforma !== false) {
-    h.push('<div class="pf">' + (o.ref ? '<p class="ref">' + esc_(o.ref) + '</p>' : '') + '<h2>' + esc_(FORM_A.title) + '</h2><p>' + esc_(FORM_A.note) + '</p>');
+    // Proforma on 3 pages: S1 + S2 | S3 + S4 Q1-4 | S4 Q5 + S5.
+    var page = function () { h.push('</div><div class="pf pfc">' + (o.ref ? '<p class="ref">' + esc_(o.ref) + '</p>' : '')); };
+    h.push('<div class="pf pfc">' + (o.ref ? '<p class="ref">' + esc_(o.ref) + '</p>' : '') + '<h2>' + esc_(FORM_A.title) + '</h2><p>' + esc_(FORM_A.note) + '</p>');
     h.push('<h3>' + esc_(FORM_A.s1) + '</h3>');
     var opts = function (k, labels) { var cs = codesOf(k); return labels.map(function (l, i) { return box(is(k, cs[i])) + ' ' + esc_(l); }).join('&nbsp;&nbsp;'); };
     h.push('<p>1.&nbsp; Age: ' + (a.age ? '<span class="u">' + esc_(a.age) + '</span>' : '______') + ' years</p>');
@@ -236,8 +237,7 @@ function formHtml_(a, o) {
       items.forEach(function (t, i) { h.push('<tr><td>' + (i + 1) + '.</td><td>' + esc_(t) + '</td>' + [5, 4, 3, 2, 1].map(function (v) { return '<td class="c">' + (is(prefix + (i + 1), v) ? '\u2713' : '') + '</td>'; }).join('') + '</tr>'); });
       h.push('</table>');
     };
-    var page = function () { h.push('</div><div class="pf">' + (o.ref ? '<p class="ref">' + esc_(o.ref) + '</p>' : '')); };
-    page(); grid(FORM_A.s2, FORM_A.cl, 'cl'); page(); grid(FORM_A.s3, FORM_A.ts, 'ts');
+    grid(FORM_A.s2, FORM_A.cl, 'cl'); page(); grid(FORM_A.s3, FORM_A.ts, 'ts');
     h.push('<h3>' + esc_(FORM_A.s4) + '</h3>');
     FORM_A.q4.forEach(function (q, i) { h.push('<div class="keep"><p>' + (i + 1) + '.&nbsp; ' + esc_(q[1]) + '</p><p class="opts">' + opts(q[0], q[2]) + '</p></div>'); });
     page();

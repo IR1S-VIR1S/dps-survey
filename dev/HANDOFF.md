@@ -1,5 +1,8 @@
 # HANDOFF: PG survey repository
 
+## 3.3 (23 Dec 2026)
+Proforma on 3 compact pages (S1+S2 | S3+S4 Q1-4 | S4 Q5+S5). Each trainee = 4 pages = 2 duplex sheets, no blanks (user chose this over consent on its own sheet).
+
 ## 3.2 (23 Dec 2026)
 Duplex printing: each trainee = 6 pages, 3 sheets. Page 1 consent, page 2 blank (back of consent), pages 3 to 6 proforma (S1 | S2 | S3 + S4 Q1-4 | S4 Q5 + S5 + footer). Applies to phone print, iPhone PDF and the board PDF menu. Consent-only or proforma-only prints have no blank. Tests: script 217/217, phone 177/177 (new duplex check).
 

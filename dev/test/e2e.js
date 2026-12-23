@@ -541,8 +541,8 @@ let phoneNo = 1000000;
       await ph.p.emulateMedia({ media: 'print' }); await ph.p.pdf({ path: path.join(shots, 'forms-filled.pdf'), format: 'A4', preferCSSPageSize: true });
       const pg = (k) => cp.spawnSync('pdftotext', ['-f', String(k), '-l', String(k), path.join(shots, 'forms-filled.pdf'), '-'], { encoding: 'utf8' }).stdout.trim();
       const np = Number((/Pages:\s+(\d+)/.exec(cp.spawnSync('pdfinfo', [path.join(shots, 'forms-filled.pdf')], { encoding: 'utf8' }).stdout) || [])[1]);
-      ok(np === 6 && /Participant Consent Form/.test(pg(1)) && pg(2) === '' && /Proforma for Data Collection/.test(pg(3)) && /Section 2/.test(pg(4)) && /Section 3/.test(pg(5)) && /Section 5/.test(pg(6)) && /Proforma Designed by/.test(pg(6)),
-        'duplex layout: consent, blank back, proforma on pages 3 to 6 (got ' + np + ' pages)');
+      ok(np === 4 && /Participant Consent Form/.test(pg(1)) && /Proforma for Data Collection/.test(pg(2)) && /Section 2/.test(pg(2)) && /Section 3/.test(pg(3)) && /Section 4/.test(pg(3)) && /Section 5/.test(pg(4)) && /Proforma Designed by/.test(pg(4)),
+        'duplex layout: consent + proforma on 3 pages = 4 pages (got ' + np + ' pages)');
       await ph.c.close(); }
   }
 
