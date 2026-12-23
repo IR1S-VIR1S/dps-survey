@@ -1,5 +1,7 @@
 # HANDOFF: PG survey repository
 
+## 23 Dec 2026: page build 36cbb36f28ad (app only): debug link moved from the Links tab to a Settings button "Open debug survey" (indigo, PI only). e2e 131/131.
+
 ## 23 Dec 2026: version 2.5 (script), page build ea7dc17e963c: the PI's links returned Google "Page not found" (404, checked in a browser): ScriptApp.getService().getUrl() named a deployment that does not exist. New menu "PI: set the web app address" stores WEBAPP_ID from the pasted /exec URL; deploymentId_() uses it first. run.js 195/195, e2e 131/131.
 
 ## 23 Dec 2026: version 2.4 (script), page build 4ebde5338b26: no code. "PI: my phone app link" gives pi.html?d=...&k=<48-hex key>; opening it connects (key stored, removed from the address bar). Key kept in PI_KEY, phones checked against PHONE_<hash>. "PI: disconnect all phones" deletes both; the menu then makes a new link. op pair removed. run.js 193/193, e2e 131/131 (one run).

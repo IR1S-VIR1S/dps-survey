@@ -2,7 +2,7 @@
 // The workbook sends counts, flags and links only (never names or mobile numbers). The last copy is kept on the
 // phone so the dashboard opens with no signal; it says when it was last updated.
 'use strict';
-const BUILD_ID = 'ea7dc17e963c';
+const BUILD_ID = '36cbb36f28ad';
 const LS = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } },
@@ -39,6 +39,7 @@ const ICONS = {
   copy: '<rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5V5.5a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/>',
   qr: '<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18zM14 19.5h1.5M19.5 14v1.5"/>',
   chat: '<path d="M4 19.5 5.3 16A8 8 0 1 1 8 18.7z"/><path d="M9.2 9.5c.3 2 2.2 3.9 4.3 4.3l1-1.1 1.8.8c-.2 1-1.1 1.6-2.1 1.5-3-.3-5.6-2.9-5.9-5.9 0-1 .5-1.9 1.5-2.1l.8 1.8z"/>',
+  bug: '<path d="M8.5 8.5a3.5 3.5 0 0 1 7 0v1h-7z"/><rect x="7" y="9.5" width="10" height="10" rx="5"/><path d="M12 12v6M3.5 13H7M17 13h3.5M4.5 8l2.8 2M19.5 8l-2.8 2M4.5 19l2.8-2M19.5 19l-2.8-2"/>',
   print: '<path d="M7 9V3.5h10V9M7 17.5H4.5a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1h15a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1H17"/><rect x="7" y="14" width="10" height="7" rx="1"/>'
 };
 function icon(k) { const s = el('span', { class: 'ico', 'aria-hidden': 'true' }); s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICONS[k] + '</svg>'; return s; }
@@ -104,7 +105,7 @@ function homeScreen(d) {
     el('div', { class: 'prog' }, el('i', { class: 'w' + Math.min(20, Math.round((20 * d.n) / d.target)) })),
     el('div', { class: 'heroft', text: pct(d.n, d.target) + '% of target' + (d.last ? ' | last ' + d.last.slice(8, 10) + '-' + d.last.slice(5, 7) + ' ' + d.last.slice(11) : '') })]));
   kids.push(el('div', { class: 'tiles' }, [
-    el('button', { type: 'button', class: 'tile people', onclick: () => go('links') }, [el('b', { text: 'Share links' }), el('span', { text: 'Main, pilot, debug' })]),
+    el('button', { type: 'button', class: 'tile people', onclick: () => go('links') }, [el('b', { text: 'Share links' }), el('span', { text: 'Main and pilot' })]),
     el('button', { type: 'button', class: 'tile queries ' + (flags ? 'hot' : 'calm'), onclick: () => go('flags') }, [el('b', { text: flags + ' flag' + (flags === 1 ? '' : 's') }), el('span', { text: flags ? 'Need your decision' : 'Nothing to check' })]),
     el('div', { class: 'tile' }, [el('b', { text: d.main + ' main | ' + d.pilot + ' pilot' }), el('span', { text: 'By link' })]),
     el('div', { class: 'tile guide' }, [el('b', { text: d.screened + ' screened out' }), el('span', { text: 'Under 1 month in post; ' + d.debug + ' debug' })])
@@ -163,8 +164,6 @@ function linksScreen(d) {
   return [el('h2', { text: 'Survey links' }),
     linkCard('main', 'Main survey', 'For PGs. Counts towards ' + d.target + '.', L.main, 'main'),
     linkCard('pilot', 'Pilot', 'Marked pilot; also counts towards ' + d.target + '.', L.pilot, 'pilot'),
-    el('h2', { class: 'confh', text: 'For you only' }),
-    linkCard('debug', 'Debug', 'Test answers to the DEBUG tab. Never counted. Do not share.', L.debug, 'debug'),
     d.live ? null : el('div', { class: 'card alert', text: 'The survey is closed: the main and pilot links say so until you open it in the Sheet.' })];
 }
 function settingsScreen(d) {
@@ -172,6 +171,9 @@ function settingsScreen(d) {
   return [el('h2', { text: 'Workbook' }), el('div', { class: 'list' }, [
     row('Survey', d.live ? 'Open' : 'Closed'), row('Name register', d.names ? 'On' : 'Off'), row('Script version', d.version), row('Automatic updates', d.auto), row('Copy', d.test ? 'TEST copy' : 'Live')]),
   el('p', { class: 'muted small pad', text: 'Open or close the survey, export and erase are in the Sheet menu "Screen Time Survey".' }),
+  el('h2', { class: 'confh', text: 'Test the survey' }),
+  d.links && d.links.debug ? el('a', { class: 'dbgbtn', id: 'debug', href: d.links.debug, target: '_blank', rel: 'noopener' }, [icon('bug'),
+    el('span', {}, [el('b', { text: 'Open debug survey' }), el('small', { text: 'Fill button on every screen; answers go to the DEBUG tab, never counted. ' + d.debug + ' so far.' })])]) : null,
   el('h2', { text: 'This phone' }), el('div', { class: 'list' }, [row('App build', BUILD_ID), row('Last updated', d.at)]),
   el('div', { class: 'row2' }, [
     el('button', { type: 'button', class: 'btn', id: 'upd', onclick: () => location.reload() }, 'Update app'),

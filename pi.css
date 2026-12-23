@@ -74,6 +74,10 @@ main h2.confh { background: #3b2a6b; color: #fff; }
 .lacts { display: flex; gap: 6px; }
 .la { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 58px; justify-content: center; background: rgba(255,255,255,.15); border: 0; border-radius: 10px; color: #fff; text-decoration: none; font-size: 12px; font-weight: 700; padding: 6px 2px; }
 .la .ico, .la svg { width: 22px; height: 22px; display: block; }
+/* debug button in Settings: deep indigo, PI only */
+.dbgbtn { display: flex; align-items: center; gap: 12px; background: #3b2a6b; color: #fff; border-radius: var(--r); padding: 14px; text-decoration: none; box-shadow: 0 2px 8px rgba(59,42,107,.35); margin-bottom: 12px; min-height: 64px; }
+.dbgbtn .ico, .dbgbtn svg { width: 28px; height: 28px; flex: none; display: block; }
+.dbgbtn b { display: block; font-size: 16px; } .dbgbtn small { display: block; font-size: 13px; color: #d8cff0; }
 /* buttons, modal, toast */
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); padding: 0 18px; font-weight: 700; color: var(--ink); }
 .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; } .btn.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
