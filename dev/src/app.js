@@ -127,24 +127,13 @@ function formTop() {
     el('p', { text: FORM_B.greeting }), el('p', { text: FORM_B.opening })]
     .concat([].concat(...FORM_B.sections.map(([h, ps]) => [el('h3', { class: 'fh', text: h })].concat(ps.map((t) => el('p', { text: t }))))));
 }
-// The whole form as a paper page: ticks and name filled in when given, signature lines left for a pen.
-function formPaper(v) {
-  v = v || {};
-  const line = '_________________________';
-  return el('div', { class: 'paper' }, [el('h2', { class: 'ptitle', text: FORM_B.title })].concat(formTop(), [el('div', { class: 'keep' }, [
-    el('h3', { class: 'fh', text: FORM_B.statementTitle }), el('p', { text: FORM_B.statementLead }),
-    el('div', { class: 'pticks' }, CONSENT.map(([k, t]) => el('div', { text: (String(v[k]) === '1' ? '\u2611 ' : '\u2610 ') + t }))),
-    el('div', { class: 'psign' }, [
-      el('p', {}, [FORM_B.nameLabel + ' ', el('span', { class: v.p_name ? 'filled' : '', text: v.p_name || line })]),
-      el('p', { text: 'Signature: ' + line }),
-      el('p', {}, ['Date: ', el('span', { class: v.date ? 'filled' : '', text: v.date || line })])]),
-    el('div', { class: 'psign' }, [el('p', { text: FORM_B.researcherLabel + ' ' + FORM_B.researcher }), el('p', { text: 'Signature: ' + line }), el('p', { text: 'Date: ' + line })])
-  ])]));
-}
-function printForm(v) {
+// Paper pages come from formHtml_ in the shared script, so the phone and the Sheet's PDF print the same forms.
+function paper(v, o) { const d = el('div', { class: 'paper' }); d.innerHTML = formHtml_(v || {}, o || {}); return d; }
+function formPaper(v) { return paper(v, { proforma: false, date: v && v.date }); }
+function printForm(v, both) {
   let area = document.getElementById('printarea');
   if (!area) { area = el('div', { id: 'printarea' }); document.body.append(area); }
-  area.replaceChildren(formPaper(v));
+  area.replaceChildren(both ? paper(v, { date: v.date, online: true }) : formPaper(v));
   document.body.classList.add('printing');
   const done = () => { document.body.classList.remove('printing'); window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done);
@@ -210,7 +199,7 @@ function render() {
     foot = el('div', { class: 'foot' }, [el('button', { type: 'button', class: 'btn primary', id: 'again', onclick: restart }, 'Start a new test')]);
   } else if (T.screen === 'done') {
     kids = msgScreen('Thank you', ['Your response has been received. You may close this page.'], 'good');
-    if (T.signed) kids.push(el('button', { type: 'button', class: 'btn ghost block printbtn', id: 'printsigned', onclick: () => printForm(T.signed) }, 'Print or save my consent form'));
+    if (T.signed) kids.push(el('button', { type: 'button', class: 'btn ghost block printbtn', id: 'printsigned', onclick: () => printForm(T.signed, true) }, 'Print or save my consent form and answers'));
   }
   else if (T.screen === 'already') kids = msgScreen('Already answered', ['This phone has already sent a response to this survey. Thank you.'], 'good');
   else if (T.screen === 'queued') {
@@ -264,7 +253,7 @@ async function send() {
   T.busy = false;
   if (!r || (!r.ok && (r.code === 'busy' || r.code === 'setup'))) { T.screen = 'queued'; render(); return; }
   if (r.ok && r.debug) { LS.del(K('out')); LS.del(K('draft')); T.result = { id: r.id, derived: r.derived || {}, a: item.a }; T.screen = 'debugdone'; render(); window.scrollTo(0, 0); return; }
-  if (r.ok && !r.debug) T.signed = Object.assign(consentValues(), item.a.p_name ? { p_name: item.a.p_name } : {});
+  if (r.ok && !r.debug) T.signed = Object.assign({}, item.a, consentValues(), item.a.p_name ? { p_name: item.a.p_name } : {});
   if (r.ok) { LS.set(K('done'), '1'); LS.del(K('out')); LS.del(K('draft')); T.screen = 'done'; render(); return; }
   if (r.code === 'already') { LS.set(K('done'), '1'); LS.del(K('out')); LS.del(K('draft')); T.screen = 'already'; render(); return; }
   if (r.code === 'closed') { T.cfg.live = false; T.screen = 'closed'; render(); return; }
@@ -331,9 +320,10 @@ function debugDone() {
 function restart() { LS.del(K('draft')); LS.del(K('out')); T.a = {}; T.step = 0; T.started = null; T.errors = {}; T.result = null; T.msg = ''; T.screen = 'form'; render(); window.scrollTo(0, 0); }
 
 // ---------------------------------------------------------------- blank consent form for hard copies (?form=1)
-function blankForm() {
+function blankForm(which) {
   document.body.classList.add('formpage');
-  main().replaceChildren(el('div', { class: 'noprint formbar' }, [el('button', { type: 'button', class: 'btn primary', id: 'printblank', onclick: () => window.print() }, 'Print')]), formPaper({}));
+  main().replaceChildren(el('div', { class: 'noprint formbar' }, [el('button', { type: 'button', class: 'btn primary', id: 'printblank', onclick: () => window.print() }, 'Print')]),
+    paper({}, { consent: which !== 'proforma', proforma: which !== 'consent' }));
 }
 
 // ---------------------------------------------------------------- printable QR poster (?poster=1)
@@ -354,8 +344,8 @@ function poster() {
 
 // ---------------------------------------------------------------- start
 async function start() {
-  if (!D && !QS.get('form')) { T.screen = 'nolink'; render(); return; }
-  if (QS.get('form')) { blankForm(); return; }
+  if (!D && !QS.get('form') && !QS.get('proforma')) { T.screen = 'nolink'; render(); return; }
+  if (QS.get('form') || QS.get('proforma')) { blankForm(QS.get('form') && QS.get('proforma') ? 'both' : QS.get('proforma') ? 'proforma' : 'consent'); return; }
   if (QS.get('poster')) { poster(); return; }
   if (!DEBUG && LS.get(K('done'))) { T.screen = 'already'; render(); return; }
   if (!DEBUG && LS.get(K('screened'))) { T.screen = 'screened'; render(); retryOut(); return; }

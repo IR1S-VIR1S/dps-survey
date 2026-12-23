@@ -464,7 +464,7 @@ const Utilities = {
   computeDigest(alg, s) { const h = crypto.createHash(alg); if (Array.isArray(s)) h.update(Buffer.from(s.map((b) => b & 255))); else h.update(s, 'utf8'); return [...h.digest()].map((b) => (b > 127 ? b - 256 : b)); },
   base64Decode(t) { return [...Buffer.from(String(t), 'base64')].map((b) => (b > 127 ? b - 256 : b)); },
   base64Encode(bytes) { return Buffer.from(bytes.map((b) => b & 255)).toString('base64'); },
-  newBlob(bytes, mime, name) { const b = { bytes: typeof bytes === 'string' ? [...Buffer.from(bytes, 'utf8')].map((x) => (x > 127 ? x - 256 : x)) : bytes.slice(), mime, name, getBytes: () => b.bytes.slice(), getContentType: () => b.mime, getName: () => b.name, setContentType: (m) => { b.mime = m; return b; }, setName: (n) => { b.name = n; return b; }, getDataAsString: () => Buffer.from(b.bytes.map((x) => x & 255)).toString('utf8'), isBlob: true }; return b; },
+  newBlob(bytes, mime, name) { const b = { bytes: typeof bytes === 'string' ? [...Buffer.from(bytes, 'utf8')].map((x) => (x > 127 ? x - 256 : x)) : bytes.slice(), mime, name, getBytes: () => b.bytes.slice(), getContentType: () => b.mime, getName: () => b.name, setContentType: (m) => { b.mime = m; return b; }, setName: (n) => { b.name = n; return b; }, getDataAsString: () => Buffer.from(b.bytes.map((x) => x & 255)).toString('utf8'), getAs: (m) => { const c = Utilities.newBlob(b.bytes.slice(), m, b.name); c.convertedFrom = b.mime; return c; }, isBlob: true }; return b; },
   // A real (stored, uncompressed) zip, as Utilities.zip makes a real one; entry names keep their folders.
   zip(blobs, name) {
     const crcT = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crcT[n] = c >>> 0; }

@@ -213,6 +213,39 @@ S.props.SCHEMA_VER = '1'; eq(call({ op: 'hello' }).code, 'setup', 'a workbook no
   ok(key2 && key2 !== key && call({ op: 'pi', token: key2 }).ok, 'a new link is made after disconnecting, and works');
 }
 
+// ================================================================ 3d. printable forms (Annexure A and B)
+{
+  const text = (h) => h.replace(/<br>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/_+/g, '___').replace(/\s+/g, ' ');
+  const blank = text(G('formHtml_({}, {})'));
+  const wantA = JSON.parse(fs.readFileSync(path.join(__dirname, 'annexure_a.json'), 'utf8')).map((t) => t.replace(/_+/g, '___').replace(/\s+/g, ' '));
+  const missA = wantA.filter((t) => !blank.includes(t));
+  ok(missA.length === 0, 'blank proforma holds every line of Annexure A (' + wantA.length + '); missing: ' + missA.join(' | '));
+  const wantB = JSON.parse(fs.readFileSync(path.join(__dirname, 'annexure_b.json'), 'utf8'));
+  ok(wantB.every((t) => blank.includes(t.replace(/\s+/g, ' '))), 'blank consent holds every line of Annexure B');
+  ctx.__a = full({ dept: 5, p_name: 'Hira <Saleem>' });
+  const filled = text(G("formHtml_(clean_(__a, {names:true}), { date: '23-12-2026', online: true, ref: 'STS-0009' })"));
+  ok(/\u2611 Other \(Specify\): Pulmonology/.test(filled) && /\u2610 Int\. Medicine/.test(filled), 'a department not on the paper list prints as Other (Specify) with its name');
+  ok(filled.includes('Hira <Saleem>') && !G("formHtml_({p_name:'<b>x</b>'}, {})").includes('<b>x</b>'), 'typed text is escaped');
+  ok(/Signature: given online/.test(filled) && /Date: 23-12-2026/.test(filled) && /STS-0009/.test(filled), 'filled consent: online signature, date and response number');
+  const a1 = full({ dept: 5 }), ticks = (G("formHtml_(" + JSON.stringify(a1) + ", {consent:false})").match(/\u2713/g) || []).length;
+  eq(ticks, 21, 'one tick per rating item (21)');
+  // the board PDFs
+  S.ui.alerts.length = 0; S.ui.okcancel = ['cancel']; G('menuForms()'); ok(!([...S.files.values()].some((f) => /^STS printable forms/.test(f.name || ''))), 'Cancel makes nothing');
+  S.ui.alerts.length = 0; G('menuForms()');
+  const fm = S.ui.alerts.pop();
+  const fold = [...S.files.values()].filter((f) => f.constructor.name === 'DFolder' && /^STS printable forms/.test(f.name)).pop();
+  const pdfs = fold ? fold.children() : [];
+  ok(/Printable forms ready/.test(fm.title) && pdfs.length === Math.ceil(rows('RESPONSES').length / 40) && pdfs.every((f) => /\.pdf$/.test(f.name)), 'board PDFs saved in a new Drive folder');
+  const blob = pdfs[0] && pdfs[0].getBlob();
+  ok(blob && blob.getContentType() === 'application/pdf' && blob.convertedFrom === 'text/html', 'made by converting the forms page to PDF');
+  const html = blob ? blob.getDataAsString() : '';
+  const nR = rows('RESPONSES').length;
+  ok((html.match(/Participant Consent Form/g) || []).length === nR && (html.match(/Proforma for Data Collection/g) || []).length === nR, 'one consent and one proforma per response (' + nR + ')');
+  ok(rows('REGISTER').filter((g) => g.p_name).every((g) => html.includes(String(g.p_name).replace(/&/g, '&amp;'))), 'each consent page carries the trainee name from the register');
+  ok(!/DBG-/.test(html), 'debug answers are not in the board forms');
+  S.user = 'other@x.org'; S.ui.alerts.length = 0; G('menuForms()'); ok(/Not allowed/.test(S.ui.alerts.pop().title), 'only the PI can make the board forms'); S.user = PI;
+}
+
 // ================================================================ 4. links, export, erase
 S.webAppUrl = null; G('menuLink()'); ok(/Not deployed/.test(S.ui.alerts.pop().title), 'link menu explains deploying first');
 S.webAppUrl = 'https://script.google.com/macros/s/AKfycbTEST_deployment_id_123456/exec'; G('menuLink()');
@@ -323,7 +356,7 @@ function oldWorkbook(name, withRows) {
   S.web.github = 'function broken( {';
   S.ui.alerts.length = 0; LG('menuInstallUpdate()'); ok(/Update not installed/.test(S.ui.alerts[0].title) && S.props.INSTALLED.includes('version ' + VER), 'a broken file changes nothing');
   S.user = 'other@x.org'; S.web.github = CODE; S.ui.alerts.length = 0; LG('menuInstallUpdate()'); ok(/Not allowed/.test(S.ui.alerts[0].title), 'only the PI can install'); S.user = PI;
-  S.ui.alerts.length = 0; LG('m2()'); ok(/Dashboard updated/.test(S.ui.alerts.pop().title), 'menu slot runs the installed function');
+  S.ui.alerts.length = 0; LG('m2()'); ok(/Survey links|Not deployed/.test(S.ui.alerts.pop().title), 'menu slot runs the installed function');
 
   // ---------------------------------------------------------------- 7. automatic updates (hourly clock calls doGet)
   const clocks = () => S.triggers.filter((t) => t.fn === 'doGet' && t.kind === 'clock');
@@ -396,7 +429,7 @@ function oldWorkbook(name, withRows) {
   eq([S.props.LIVE, S.props.NAMES, S.props.AUTO_UPDATE, S.props.PI_EMAIL], ['on', 'on', 'on', PI], 'open, names on, automatic updates on, PI recorded');
   ok(S.triggers.filter((t) => t.fn === 'doGet').length === 1, 'hourly update clock made on first install');
   S.webAppUrl = 'https://script.google.com/macros/s/AKfycbNEW_deployment_id_987654/exec';
-  S.ui.alerts.length = 0; FG('m3()');
+  S.ui.alerts.length = 0; FG('m2()');
   ok(/\?d=AKfycbNEW_deployment_id_987654\n/.test(S.ui.alerts.pop().msg), 'after deploying, the links menu gives the new link');
 })();
 

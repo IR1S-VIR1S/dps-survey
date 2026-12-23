@@ -12,7 +12,7 @@
  */
 
 const CFG = {
-  VERSION: '2.6',
+  VERSION: '2.7',
   SCHEMA_VER: 2,
   MENU: 'Screen Time Survey',
   SYSTEM: 'STS',
@@ -163,6 +163,101 @@ const DERIVED = [
   { key: 'nonacad_excess', label: 'Non-academic screen time more than 2 hours a day', codes: [[0, 'Normal (2 hours or less)'], [1, 'Excessive (more than 2 hours)']] }
 ];
 
+// ---------------------------------------------------------------- Annexure A and B as a printable page (HTML text)
+// Annexure A of Synopsis_Irfan_ASRB.docx, word for word. Each printed box maps to the survey's own code, so a filled
+// copy shows exactly what the trainee answered. The specialty list on paper has five boxes; the survey's other
+// departments print as "Other (Specify)" with the department written in.
+const FORM_A = {
+  title: 'Proforma for Data Collection',
+  note: 'To be completed by postgraduate trainees only (not by supervisors).',
+  s1: 'Section 1: Demographic Information',
+  s2: 'Section 2: Clinical Learning and Supervision (MIES factor 1; modified PHEEM items)',
+  s3: 'Section 3: Training Satisfaction (MIES job satisfaction factor; modified ProQOL items)',
+  rate: 'Rate how often each statement applies to you during your PG training (1 = Never, 5 = Very Often):',
+  stem: 'During your PG-ship year, how often do you experience these feelings or thoughts?',
+  cols: ['5= Very Often', '4= Often', '3= Sometimes', '2= Rarely', '1= Never'],
+  cl: CL_ITEMS,
+  ts: ['I am proud of what I can do to help as a medical PG.', 'I believe I can make a difference through my work.', 'I believe that I am a success as a medical PG.', 'I am happy that I chose to do this work.',
+    'My PG-ship work makes me feel satisfied.', 'My ability to keep up with clinical techniques and protocols makes me feel pleased.', 'My PG-ship experience met my expectation.'],
+  s4: 'Section 4: Screen Time',
+  q4: [
+    ['q1_total', 'Over the past 7 days, on average, how many total hours per day did you spend using screens (smartphone, tablet, computer, TV) for any purpose?', ['\u22642 hours', '>2\u20135 hours', '>5 hours']],
+    ['q2_nonacad', 'Over the past 7 days, on average, how many hours per day did you spend on non-academic (recreational) screen use (i.e., non-academic, non-clinical activities such as social media, YouTube/Netflix, gaming, and general browsing)?', ['\u22642 hours', '>2\u20134 hours', '>4\u20136 hours', '>6 hours']],
+    ['q3_acad', 'Over the past 7 days, on average, how many hours per day did you spend on academic / work related screen use (e.g. EMR, reading articles, online CMEs, preparing presentations, Reading PDFs)?', ['<1 hour', '1\u20132 hours', '>2\u20135 hours', '>5 hours']],
+    ['q4_bed', 'When you use screens before sleep, for how long do you usually use them after getting into bed?', ['<15 mins', '15\u201330 mins', '30\u201360 mins', '1\u20132 hours', '>2 hours']]
+  ],
+  q5: 'Please open your phone\u2019s built\u2011in \u201cScreen Time\u201d on apple devices or \u201cDigital Wellbeing\u201d on android devices and report the total time under each of the following categories as shown on your device, consider your average daily use and answer. For each item, write the average hours per day over the past week (e.g., 1.5 hours = 1 hour 30 minutes).',
+  q5rows: [['q5a_dev_acad', 'a)', 'Academic/Work\u2011related apps (e.g., PDF readers, learning platforms, medical\u2011education apps, EMR\u2011related apps, productivity tools used for study or clinical work)'],
+    ['q5b_dev_total', 'b)', 'Total screen time (as shown in \u201cDaily Average\u201d or \u201cTotal Screen Time\u201d on your device over the past 7 days)']],
+  s5: 'Section 5: Non-Screen Academic and Recreational Time',
+  s5q1: 'During a typical week, outside of scheduled college/clinical hours, how many hours per day on average do you spend on academic or clinical study that does NOT involve any screen (e.g., reading printed textbooks or notes, solving questions on paper, using physical flashcards, attending non-digital study groups or tutorials)?',
+  s5q1opts: ['None', 'Less than 1 hour per day', '1\u20132 hours per day', '3\u20134 hours per day', '5\u20136 hours per day'],
+  s5q2: 'Tick the appropriate boxes corresponding to the average time you spend on following activities :',
+  s5cols: ['None', '\u02c21 hr/week', '1-3 hr/week', '4-6 hr/week', '7-9 hr/week', '\u226510 hr/week'],
+  s5rows: [['s5_phys', 'a)', 'How much time do you spend on physical recreation?', 'Examples: walking, sports, exercise.'],
+    ['s5_social', 'b)', 'How much time do you spend on social recreation?', 'Examples: meeting friends, family time.'],
+    ['s5_creative', 'c)', 'How much time do you spend on creative hobbies?', 'Examples: reading, drawing, music, crafts.'],
+    ['s5_other', 'd)', 'How much time do you spend on other non-screen leisure activities?', 'Examples: prayer, volunteering, attending events.']],
+  footer: 'Proforma Designed by Dr. Muhammad Irfan Alam'
+};
+function esc_(t) { return String(t === undefined || t === null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+const FORM_CSS = 'body{font-family:"Times New Roman",Times,serif;font-size:11.5pt;line-height:1.4;color:#000}' +
+  '.pf{page-break-after:always;break-after:page}.pf:last-child{page-break-after:auto;break-after:auto}h2{text-align:center;font-size:15pt;margin:0 0 10px}h3{font-size:12pt;margin:14px 0 6px}' +
+  'p{margin:0 0 5px}table{border-collapse:collapse;width:100%;margin:4px 0 8px;page-break-inside:auto}td,th{border:1px solid #000;padding:3px 5px;vertical-align:top;font-size:10.5pt}' +
+  'th{font-weight:bold;text-align:center}td.c{text-align:center;width:9%}.u{text-decoration:underline}.keep{page-break-inside:avoid;break-inside:avoid}.ref{font-size:9pt;text-align:right;color:#444}' +
+  '.pfoot{margin-top:14px;font-style:italic}.opts{margin:0 0 6px 22px}';
+// One trainee's forms (or blank ones when a is empty): consent (Annexure B) then proforma (Annexure A).
+// o: { consent: true, proforma: true, date: 'DD-MM-YYYY', ref: 'STS-0001', online: true }
+function formHtml_(a, o) {
+  a = a || {}; o = o || {};
+  var box = function (on) { return on ? '\u2611' : '\u2610'; }, line = '_________________________';
+  var is = function (k, code) { return a[k] !== undefined && a[k] !== '' && String(a[k]) === String(code); };
+  var codesOf = function (k) { return fieldOf_(k).codes.map(function (c) { return c[0]; }); };
+  var h = [];
+  if (o.consent !== false) {
+    h.push('<div class="pf">' + (o.ref ? '<p class="ref">' + esc_(o.ref) + '</p>' : '') + '<h2>' + esc_(FORM_B.title) + '</h2>');
+    FORM_B.head.forEach(function (x) { h.push('<p><b>' + esc_(x[0]) + ':</b> ' + esc_(x[1]) + '</p>'); });
+    h.push('<p>' + esc_(FORM_B.greeting) + '</p><p>' + esc_(FORM_B.opening) + '</p>');
+    FORM_B.sections.forEach(function (x) { h.push('<h3>' + esc_(x[0]) + '</h3>'); x[1].forEach(function (t) { h.push('<p>' + esc_(t) + '</p>'); }); });
+    h.push('<div class="keep"><h3>' + esc_(FORM_B.statementTitle) + '</h3><p>' + esc_(FORM_B.statementLead) + '</p>');
+    CONSENT.forEach(function (c) { h.push('<p>' + box(String(a[c[0]]) === '1') + ' ' + esc_(c[1]) + '</p>'); });
+    h.push('<br><p>' + esc_(FORM_B.nameLabel) + ' ' + (a.p_name ? '<span class="u">' + esc_(a.p_name) + '</span>' : line) + '</p>');
+    h.push('<p>Signature: ' + (o.online ? '<span class="u">given online by ticking the boxes and sending the form</span>' : line) + '</p>');
+    h.push('<p>Date: ' + (o.date ? '<span class="u">' + esc_(o.date) + '</span>' : line) + '</p><br>');
+    h.push('<p>' + esc_(FORM_B.researcherLabel) + ' ' + esc_(FORM_B.researcher) + '</p><p>Signature: ' + line + '</p><p>Date: ' + line + '</p></div></div>');
+  }
+  if (o.proforma !== false) {
+    h.push('<div class="pf">' + (o.ref ? '<p class="ref">' + esc_(o.ref) + '</p>' : '') + '<h2>' + esc_(FORM_A.title) + '</h2><p>' + esc_(FORM_A.note) + '</p>');
+    h.push('<h3>' + esc_(FORM_A.s1) + '</h3>');
+    var opts = function (k, labels) { var cs = codesOf(k); return labels.map(function (l, i) { return box(is(k, cs[i])) + ' ' + esc_(l); }).join('&nbsp;&nbsp;'); };
+    h.push('<p>1.&nbsp; Age: ' + (a.age ? '<span class="u">' + esc_(a.age) + '</span>' : '______') + ' years</p>');
+    h.push('<p>2.&nbsp; Gender:</p><p class="opts">' + opts('gender', ['Male', 'Female']) + '</p>');
+    h.push('<p>3.&nbsp; Marital Status</p><p class="opts">' + opts('marital', ['Single', 'Married']) + '</p>');
+    h.push('<p>4.&nbsp; Current Post Graduation Program:</p><p class="opts">' + opts('program', ['MD/MS', 'FCPS', 'Clinical Diploma']) + '</p>');
+    var d = String(a.dept || ''), paper = { '1': 'Int. Medicine', '2': 'Surgery', '4': 'Pediatrics', '3': 'Obstetrics/Gynecology' };
+    var other = d && !paper[d] ? (d === '99' ? (a.dept_other || '') : (fieldOf_('dept').codes.filter(function (c) { return String(c[0]) === d; })[0] || ['', ''])[1]) : '';
+    h.push('<p>5.&nbsp; Post Graduation Specialty:</p><p class="opts">' + ['1', '2', '4', '3'].map(function (c) { return box(d === c) + ' ' + paper[c]; }).join('&nbsp;&nbsp;') +
+      '<br>' + box(!!other || d === '99') + ' Other (Specify): ' + (other ? '<span class="u">' + esc_(other) + '</span>' : line) + '</p>');
+    h.push('<p>6.&nbsp; Year of Residency:</p><p class="opts">' + opts('pgy', ['PGY-1', 'PGY-2', 'PGY-3', 'PGY-4', 'PGY-5']) + '</p>');
+    var grid = function (title, items, prefix) {
+      h.push('<h3>' + esc_(title) + '</h3><p>' + esc_(FORM_A.rate) + '</p><table><tr><th></th><th>' + esc_(FORM_A.stem) + '</th>' + FORM_A.cols.map(function (c) { return '<th>' + esc_(c) + '</th>'; }).join('') + '</tr>');
+      items.forEach(function (t, i) { h.push('<tr><td>' + (i + 1) + '.</td><td>' + esc_(t) + '</td>' + [5, 4, 3, 2, 1].map(function (v) { return '<td class="c">' + (is(prefix + (i + 1), v) ? '\u2713' : '') + '</td>'; }).join('') + '</tr>'); });
+      h.push('</table>');
+    };
+    grid(FORM_A.s2, FORM_A.cl, 'cl'); grid(FORM_A.s3, FORM_A.ts, 'ts');
+    h.push('<h3>' + esc_(FORM_A.s4) + '</h3>');
+    FORM_A.q4.forEach(function (q, i) { h.push('<div class="keep"><p>' + (i + 1) + '.&nbsp; ' + esc_(q[1]) + '</p><p class="opts">' + opts(q[0], q[2]) + '</p></div>'); });
+    h.push('<div class="keep"><p>5.&nbsp; ' + esc_(FORM_A.q5) + '</p><table><tr><th></th><th></th><th>Average hours per day:</th></tr>');
+    FORM_A.q5rows.forEach(function (r) { var v = a[r[0]]; h.push('<tr><td>' + r[1] + '</td><td>' + esc_(r[2]) + '</td><td>' + (v !== undefined && v !== '' ? '<span class="u">' + esc_(v) + '</span> hours' : '___hours') + '</td></tr>'); });
+    h.push('</table></div><h3>' + esc_(FORM_A.s5) + '</h3>');
+    h.push('<div class="keep"><p>1.&nbsp; ' + esc_(FORM_A.s5q1) + '</p><p class="opts">' + opts('s5_study', FORM_A.s5q1opts) + '</p></div>');
+    h.push('<div class="keep"><p>2.&nbsp; ' + esc_(FORM_A.s5q2) + '</p><table><tr><th></th><th></th>' + FORM_A.s5cols.map(function (c) { return '<th>' + esc_(c) + '</th>'; }).join('') + '</tr>');
+    FORM_A.s5rows.forEach(function (r) { h.push('<tr><td>' + r[1] + '</td><td>' + esc_(r[2]) + '<br>' + esc_(r[3]) + '</td>' + [0, 1, 2, 3, 4, 5].map(function (v) { return '<td class="c">' + box(is(r[0], v)) + '</td>'; }).join('') + '</tr>'); });
+    h.push('</table></div><p class="pfoot">' + esc_(FORM_A.footer) + '</p></div>');
+  }
+  return h.join('');
+}
+
 function fieldOf_(key) { for (var i = 0; i < FIELDS.length; i++) if (FIELDS[i].key === key) return FIELDS[i]; return null; }
 function shown_(f, a, ctx) { return !f.show || !!f.show(a, ctx); }
 function blank_(v) { return v === undefined || v === null || String(v).trim() === ''; }
@@ -271,9 +366,9 @@ const OLD_TABS = ['RESPONSES', 'REGISTER', 'CODEBOOK', 'DASHBOARD'];
 const TZ = 'Asia/Karachi';
 const MENU_ITEMS = [
   ['PI: set up or repair', 'setup'],
-  ['PI: refresh the dashboard', 'menuRefresh'],
   ['PI: survey, pilot and debug links, QR posters', 'menuLink'],
   ['PI: export (SPSS and Excel)', 'menuExport'],
+  ['PI: printable forms for the board (PDF)', 'menuForms'],
   ['PI: open or close the survey', 'menuLive'],
   ['PI: name register on or off', 'menuNames'],
   ['PI: erase all test responses', 'menuErase'],
@@ -283,11 +378,11 @@ const MENU_ITEMS = [
   ['PI: set the web app address', 'menuWebApp'],
   ['PI: automatic updates on or off', 'menuAuto']
 ];
-const RELEASE_NOTE = 'Version 2.6: the consent screen is Annexure B of the ASRB synopsis word for word, and can be printed (filled in, or blank for hard copies). Version 2.5: "PI: set the web app address": paste the Web app URL from Deploy > Manage deployments once, and every link (survey, pilot, debug, PI app) uses it. Fixes links that showed "Page not found". Version 2.4: the PI app connects by its link alone, no code: "PI: my phone app link" gives a private link; "PI: disconnect all phones" makes it stop working. Version 2.3: PI phone app (dashboard and link sharing). Connect a phone once with a code from "PI: connect my phone"; the app shows counts, flags and the links, never names or mobile numbers. Version 2.2: debug link for testing (works even when the survey is closed; answers go to a separate DEBUG tab, are never counted or exported, and no name or mobile number is kept; the page shows the worked-out scores after each test). Version 2.1: updates now install themselves every hour (switch in the menu); the Dashboard shows the script version. Version 2.0 replaced the dual-practice survey with the screen time study: 1-month screening question, consent with name and mobile number, Sections 1 to 5 of the revised Annexure A, pilot link, factor sums and means, flags for fast and repeat responses, dashboard by department and PGY, SPSS and Excel export.';
+const RELEASE_NOTE = 'Version 2.7: printable proforma (Annexure A of the ASRB synopsis, word for word): blank for hard copies, a filled copy for each trainee after sending, and "PI: printable forms for the board (PDF)" makes consent plus proforma for every response in Drive. Version 2.6: the consent screen is Annexure B of the ASRB synopsis word for word, and can be printed (filled in, or blank for hard copies). Version 2.5: "PI: set the web app address": paste the Web app URL from Deploy > Manage deployments once, and every link (survey, pilot, debug, PI app) uses it. Fixes links that showed "Page not found". Version 2.4: the PI app connects by its link alone, no code: "PI: my phone app link" gives a private link; "PI: disconnect all phones" makes it stop working. Version 2.3: PI phone app (dashboard and link sharing). Connect a phone once with a code from "PI: connect my phone"; the app shows counts, flags and the links, never names or mobile numbers. Version 2.2: debug link for testing (works even when the survey is closed; answers go to a separate DEBUG tab, are never counted or exported, and no name or mobile number is kept; the page shows the worked-out scores after each test). Version 2.1: updates now install themselves every hour (switch in the menu); the Dashboard shows the script version. Version 2.0 replaced the dual-practice survey with the screen time study: 1-month screening question, consent with name and mobile number, Sections 1 to 5 of the revised Annexure A, pilot link, factor sums and means, flags for fast and repeat responses, dashboard by department and PGY, SPSS and Excel export.';
 function exports_() {
   return { VERSION: CFG.VERSION, RELEASE_NOTE: RELEASE_NOTE, SCHEMA_VER: CFG.SCHEMA_VER, MENU: CFG.MENU, MENU_ITEMS: MENU_ITEMS,
     setup: setup, setupQuiet: setupQuiet, doPost: doPost, doGet: doGet, menuRefresh: menuRefresh, menuLink: menuLink, menuExport: menuExport,
-    menuLive: menuLive, menuNames: menuNames, menuErase: menuErase, menuClearDebug: menuClearDebug, menuPhone: menuPhone, menuPhoneOff: menuPhoneOff, menuWebApp: menuWebApp, menuAuto: menuAuto, onOpen: onOpen };
+    menuLive: menuLive, menuNames: menuNames, menuErase: menuErase, menuClearDebug: menuClearDebug, menuPhone: menuPhone, menuPhoneOff: menuPhoneOff, menuWebApp: menuWebApp, menuForms: menuForms, menuAuto: menuAuto, onOpen: onOpen };
 }
 
 function props_() { return PropertiesService.getScriptProperties(); }
@@ -885,6 +980,40 @@ function menuAuto() {
   log_('automatic updates ' + (on ? 'off' : 'on'), '');
   refresh_();
   ui.alert('Done', 'Automatic updates: ' + autoText_(), ui.ButtonSet.OK);
+}
+
+// ---------------------------------------------------------------- printable forms for the board
+// Consent (Annexure B, with the trainee's name, ticks and date) followed by the proforma (Annexure A, as answered),
+// one pair per response, in PDFs of up to 40 responses each, saved in a new Drive folder. Debug answers are not included.
+function dmy_(v) { if (v instanceof Date) return Utilities.formatDate(v, TZ, 'dd-MM-yyyy'); var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || '')); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; }
+function formsHtml_(list) {
+  return '<html><head><meta charset="utf-8"><style>' + FORM_CSS + '</style></head><body>' + list.map(function (x) { return formHtml_(x.a, x.o); }).join('') + '</body></html>';
+}
+function buildForms_() {
+  var resp = rows_(tab_(TABS.R, R_HEAD)), reg = {}, out = [];
+  rows_(tab_(TABS.G, G_HEAD)).forEach(function (g) { reg[String(g.response_id)] = g; });
+  resp.forEach(function (r) {
+    var g = reg[String(r.response_id)] || {}, a = {};
+    Object.keys(r).forEach(function (k) { a[k] = r[k]; });
+    CONSENT.forEach(function (c) { a[c[0]] = g[c[0]]; });
+    a.p_name = g.p_name || '';
+    out.push({ a: a, o: { ref: String(r.response_id) + (String(r.pilot) === '1' ? ' (pilot)' : ''), date: dmy_(g.consent_at || r.submitted_at), online: true } });
+  });
+  return out;
+}
+function menuForms() {
+  if (!piOnly_()) return;
+  var ui = ui_(), list = buildForms_();
+  if (!list.length) { ui.alert('No responses yet', 'There are no responses to print.', ui.ButtonSet.OK); return; }
+  if (ui.alert('Printable forms', list.length + ' responses: consent form and proforma for each, in PDF files in a new Drive folder.\n\nThe consent pages carry the trainees\u2019 names. Keep the folder private and share the files only with the board.', ui.ButtonSet.OK_CANCEL) !== ui.Button.OK) return;
+  var folder = DriveApp.createFolder('STS printable forms ' + Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HHmm')), files = [];
+  for (var i = 0; i < list.length; i += 40) {
+    var part = list.slice(i, i + 40), name = 'STS forms ' + part[0].o.ref.split(' ')[0] + ' to ' + part[part.length - 1].o.ref.split(' ')[0];
+    var pdf = Utilities.newBlob(formsHtml_(part), 'text/html', name + '.html').getAs('application/pdf').setName(name + '.pdf');
+    folder.createFile(pdf); files.push(name + '.pdf');
+  }
+  log_('printable forms', list.length + ' responses, ' + files.length + ' file(s)');
+  ui.alert('Printable forms ready', 'In Google Drive, folder "' + folder.getName() + '":\n- ' + files.join('\n- ') + '\n\nOpen a file and print it (A4).', ui.ButtonSet.OK);
 }
 
 // ---------------------------------------------------------------- erase test responses

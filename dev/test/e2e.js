@@ -413,12 +413,27 @@ let phoneNo = 1000000;
     ok(await p.locator('#printarea').isVisible() && !(await p.locator('header').isVisible()), 'only the form is printed');
     await p.pdf({ path: path.join(shots, 'consent-filled.pdf'), format: 'A4' });
     await p.emulateMedia({ media: 'screen' });
+    // blank proforma: every line of Annexure A, on A4
+    await p.goto(URL0 + '?proforma=1'); await p.waitForSelector('.paper');
+    { const want = JSON.parse(fs.readFileSync(path.join(__dirname, 'annexure_a.json'), 'utf8')).map((t) => t.replace(/_+/g, '___').replace(/\s+/g, ' '));
+      const shown = (await p.locator('.paper').innerText()).replace(/_+/g, '___').replace(/\s+/g, ' ');
+      const miss = want.filter((t) => !shown.includes(t)); ok(miss.length === 0, 'blank proforma page shows Annexure A exactly; missing: ' + miss.join(' | ')); }
+    await p.emulateMedia({ media: 'print' }); await p.pdf({ path: path.join(shots, 'proforma-blank.pdf'), format: 'A4' }); await p.emulateMedia({ media: 'screen' });
     await p.goto(URL0 + '?form=1'); await p.waitForSelector('.paper');
     ok((await p.locator('.paper').innerText()).includes('\u2610 You voluntarily agree') && /Participant\u2019s Name: _{5,}/.test(await p.locator('.paper').innerText()), 'blank form for hard copies: empty boxes and lines');
     await p.emulateMedia({ media: 'print' }); await p.pdf({ path: path.join(shots, 'consent-blank.pdf'), format: 'A4' }); await p.emulateMedia({ media: 'screen' });
     const info = cp.spawnSync('pdfinfo', [path.join(shots, 'consent-blank.pdf')], { encoding: 'utf8' }).stdout;
     ok(/Pages:\s+[12]\b/.test(info), 'blank form prints on ' + ((/Pages:\s+(\d+)/.exec(info) || [])[1]) + ' A4 page(s)');
     await c.close();
+    // after sending: consent and filled proforma together
+    { const ph = await newPhone('printsent'); await ph.p.goto(URL); await ph.p.waitForSelector('#f-elig_month');
+      await whole(ph.p, { name: 'Kiran Ali', dept: 5, pgy: 2 }); await ph.p.locator('#next').click(); await waitH1(ph.p, 'Thank you');
+      await ph.p.evaluate(() => { window.print = () => { window.__printed = 1; }; });
+      await ph.p.locator('#printsigned').click(); await ph.p.waitForFunction(() => window.__printed === 1);
+      const t = await ph.p.locator('#printarea').innerText();
+      ok(/Participant\u2019s Name: Kiran Ali/.test(t) && /Proforma for Data Collection/.test(t) && /\u2611 Other \(Specify\): Pulmonology/.test(t) && /\u2611 PGY-2/.test(t) && (t.match(/\u2713/g) || []).length === 21, 'thank-you print: filled consent and proforma');
+      await ph.p.emulateMedia({ media: 'print' }); await ph.p.pdf({ path: path.join(shots, 'forms-filled.pdf'), format: 'A4' });
+      await ph.c.close(); }
   }
 
   // ---------------------------------------------------------------- 10. posters, dark mode, contrast
@@ -455,7 +470,7 @@ let phoneNo = 1000000;
     piPairs.forEach(([f, b]) => { const r = ratio(f, b); ok(r >= 4.5, 'PI app contrast ' + f + ' on ' + b + ' = ' + r.toFixed(2)); });
   }
   const dash = book.getSheetByName('DASHBOARD').getDataRange().getValues().map((r) => r.join(' | ')).join('\n');
-  ok(/5 of 157/.test(dash) && /through the pilot link \| 1/.test(dash) && /Screened out \(under 1 month in post\) \| 1/.test(dash), 'dashboard after the phone runs: 5 of 157, 1 pilot, 1 screened out');
+  ok(/6 of 157/.test(dash) && /through the pilot link \| 1/.test(dash) && /Screened out \(under 1 month in post\) \| 1/.test(dash), 'dashboard after the phone runs: 6 of 157, 1 pilot, 1 screened out');
 
   ok(errors.length === 0, 'no page errors: ' + errors.join(' | '));
   await browser.close(); server.close();
