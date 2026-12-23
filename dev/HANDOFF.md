@@ -3,6 +3,7 @@
 ## 23 Dec 2026: page build 51634761dad3 (app only; script still 2.7)
 - Section 4 question 5 (q5a, q5b) moved to its own screen 's4b' (app-side; shared sections unchanged): iPhone/Android tabs (chosen from the phone), step lists from Apple and Google support pages (Settings > Screen Time > See All App & Website Activity > Week; Settings > Digital Wellbeing & parental controls > tap chart/Dashboard), and a "Week total / 7" helper under each box.
 - Looping 12-second demo on that screen: a drawn phone (no screenshots or logos) stepping through the four screens with a tap mark and synced captions; still frame when the phone asks for reduced motion.
+- Page build ad980cbf7c6e: Section 4 questions 1 to 4 and all Section 5 questions are drop-downs too (every single choice in Sections 1, 4 and 5).
 - Every Section 1 choice (gender, marital status, programme, department, year) is a drop-down button opening a pick list (page build e68cb5412ac7 for gender, marital, programme); a tap outside, Escape or the phone Back button closes it without changing anything.
 - Test account in run.js and e2e.js is now pi@example.org.
 - run.js 208/208, e2e 155/155 (one run).

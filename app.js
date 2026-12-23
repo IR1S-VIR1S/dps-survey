@@ -2,7 +2,7 @@
 // DPS_Survey.gs, so this page and the workbook can never disagree. A link with &pilot=1 marks answers as pilot; &debug=1 sends test answers to the DEBUG tab only. Answers stay on this phone only until they are
 // sent; nothing is kept after a successful send except a mark that this phone has answered.
 'use strict';
-const BUILD_ID = 'e68cb5412ac7';
+const BUILD_ID = 'ad980cbf7c6e';
 
 // ---------------------------------------------------------------- storage (every key starts with sts-; dps- keys of the old survey are ignored)
 const LS = {
@@ -114,9 +114,10 @@ function many(f) {
       } }, t);
   }));
 }
-// Section 1 choices (gender, marital status, programme, department, year): a drop-down button that opens a pick list over the page. Tapping an option
+// Single choices in Sections 1, 4 and 5: a drop-down button that opens a pick list over the page. Tapping an option
 // chooses it; tapping outside the list (or Back on Android) closes it and leaves the screen as it was.
-const DROP_KEYS = ['gender', 'marital', 'program', 'dept', 'pgy'];
+const DROP_SECS = ['s1', 's4', 's5'];                     // every single choice in Sections 1, 4 and 5
+const isDrop = (f) => f.type === 'one' && DROP_SECS.indexOf(f.sec) >= 0;
 function closeDrop(fromBack) {
   const d = document.getElementById('ddback'); if (!d) return;
   d.remove(); document.removeEventListener('keydown', dropKey);
@@ -150,7 +151,7 @@ function field(f) {
         onclick: () => { setVal(f.key, on ? '' : 1); rerender(); } }, [el('span', { class: 'box', 'aria-hidden': 'true' }), el('span', { text: f.label })]),
       errBox(f.key)]);
   }
-  const body = f.type === 'one' ? (DROP_KEYS.indexOf(f.key) >= 0 ? dropdown(f) : choiceList(f)) : f.type === 'many' ? many(f) : input(f);
+  const body = f.type === 'one' ? (isDrop(f) ? dropdown(f) : choiceList(f)) : f.type === 'many' ? many(f) : input(f);
   return el('div', { class: 'card' + (T.errors[f.key] ? ' bad' : ''), id: 'f-' + f.key }, [
     el('label', { class: 'lab', for: f.type === 'one' || f.type === 'many' ? null : 'i-' + f.key, text: f.label }),
     f.hint ? el('div', { class: 'hint', text: f.hint }) : null, body, errBox(f.key)]);

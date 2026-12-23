@@ -55,7 +55,7 @@ let phoneNo = 1000000;
   const waitH1 = (p, t, ms) => p.waitForFunction((x) => { const e = document.querySelector('main h1'); return e && e.textContent === x; }, t, { timeout: ms || 10000 });
   const shot = (p, n, full) => p.screenshot({ path: path.join(shots, n + '.png'), fullPage: !!full });
   const pick = async (p, key, v) => {
-    if (['gender', 'marital', 'program', 'dept', 'pgy'].indexOf(key) >= 0) { await p.locator('#dd-' + key).click(); await p.locator('#ddback .ddopt[data-v="' + v + '"]').click(); return; }
+    if (await p.locator('#dd-' + key).count()) { await p.locator('#dd-' + key).click(); await p.locator('#ddback .ddopt[data-v="' + v + '"]').click(); return; }
     await p.locator('#f-' + key + ' button[data-v="' + v + '"]').click();
   };
   const next = (p) => p.locator('#next').click();
@@ -162,6 +162,9 @@ let phoneNo = 1000000;
     ok(await h1(p) === 'Section 5: Non-screen academic and recreational time', 'section 5');
     await next(p);
     ok(await p.locator('.err').count() === 5, 'section 5: five answers needed');
+    ok(await p.locator('main .ddbtn').count() === 5, 'Section 5 questions are drop-downs');
+    await p.locator('#dd-s5_phys').click(); await p.mouse.click(195, 60);
+    ok(await p.locator('#ddback').count() === 0 && await h1(p) === 'Section 5: Non-screen academic and recreational time', 'Section 5: a tap outside closes the list');
     await pick(p, 's5_study', 2); await pick(p, 's5_phys', 1); await pick(p, 's5_social', 3); await pick(p, 's5_creative', 0); await pick(p, 's5_other', 5);
     await shot(p, '06-section5', true);
     await next(p);
@@ -435,7 +438,9 @@ let phoneNo = 1000000;
     await next(p);
     ok(await h1(p) === 'Section 5: Non-screen academic and recreational time', 'then Section 5');
     await p.locator('#back').click(); await p.locator('#back').click();
-    ok(await p.locator('#f-q1_total button.on').count() === 1, 'Back returns through both Section 4 screens');
+    ok(!/Choose/.test(await p.locator('#dd-q1_total').textContent()), 'Back returns through both Section 4 screens, answers kept');
+    ok(await p.locator('main .ddbtn').count() === 4, 'Section 4 questions 1 to 4 are drop-downs');
+    await shot(p, '42-section4-dropdowns');
     await c.close();
   }
 
