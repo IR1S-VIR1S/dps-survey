@@ -375,6 +375,7 @@ const UI = {
   alert(title, msg, buttons) {
     S.ui.alerts.push({ title, msg: msg || '' });
     if (buttons === 'YES_NO') return S.ui.yesno.length ? S.ui.yesno.shift() : 'yes';
+    if (buttons === 'OK_CANCEL' && S.ui.okcancel && S.ui.okcancel.length) return S.ui.okcancel.shift();
     return 'ok';
   },
   createMenu(name) { const m = { name, items: [], addItem(cap, fn) { m.items.push(fn); return m; }, addSeparator() { return m; }, addToUi() { S.menu = m; } }; return m; }

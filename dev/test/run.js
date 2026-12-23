@@ -79,7 +79,7 @@ S.user = PI; S.now = Date.UTC(2026, 11, 21, 6, 0, 0);
 const book = M.SpreadsheetApp.create('Screen Time Survey TEST'); M.SpreadsheetApp._active = book;
 G('setup()');
 const tabs = book.getSheets().map((s) => s.getName());
-eq(tabs.sort(), ['CODEBOOK', 'DASHBOARD', 'LOG', 'REGISTER', 'RESPONSES', 'SCREENED_OUT'], 'setup makes six tabs and removes the blank one');
+eq(tabs.sort(), ['CODEBOOK', 'DASHBOARD', 'DEBUG', 'LOG', 'REGISTER', 'RESPONSES', 'SCREENED_OUT'], 'setup makes seven tabs and removes the blank one');
 eq([S.props.PI_EMAIL, S.props.LIVE, S.props.NAMES, S.props.SCHEMA_VER, S.props.SYSTEM], [PI, 'on', 'on', '2', 'STS'], 'PI recorded, survey open, name register ON (ethics approved)');
 ok(book.getSheetByName('REGISTER').isSheetHidden(), 'register tab hidden');
 ok(book.getProtections('SHEET').some((p) => p.sheet.getName() === 'REGISTER' && p.getEditors().map((u) => u.getEmail()).join() === PI), 'register protected: owner only');
@@ -154,11 +154,40 @@ S.ui.answers = [{ text: '' }]; G('menuNames()'); ok(/Not changed/.test(S.ui.aler
 S.ui.answers = [{ text: 'UHS-IRB-TEST' }]; G('menuNames()'); S.ui.alerts.pop(); eq(S.props.NAMES, 'on', 'name register on again');
 S.props.SCHEMA_VER = '1'; eq(call({ op: 'hello' }).code, 'setup', 'a workbook not yet set up for this version refuses everything'); S.props.SCHEMA_VER = '2';
 
+// ================================================================ 3b. debug link
+{
+  const nResp = rows('RESPONSES').length, nReg = rows('REGISTER').length, nOut = rows('SCREENED_OUT').length;
+  S.props.LIVE = 'off';
+  const d1 = call({ op: 'submit', debug: 1, rid: rid(900), dev: dev(1), a: full({ p_name: 'Debug Tester', p_phone: '03001234567' }), secs: 30 });
+  eq([d1.ok, d1.debug, d1.id], [true, true, 'DBG-0001'], 'debug answer accepted even with the survey closed, from a phone that already answered');
+  ok(d1.derived && d1.derived.cl_sum !== undefined && typeof d1.derived.cl_mean === 'number', 'debug answer returns the worked-out values');
+  S.props.LIVE = 'on';
+  eq(call({ op: 'submit', debug: 1, rid: rid(900), dev: dev(1), a: full() }).id, 'DBG-0001', 'a repeated debug send is not saved twice');
+  eq(call({ op: 'submit', debug: 1, rid: rid(901), dev: dev(901), a: full({ p_name: 'Debug Tester', p_phone: '03001234567' }), secs: 400 }).id, 'DBG-0002', 'second debug answer numbered DBG-0002');
+  eq(call({ op: 'submit', debug: 1, rid: rid(902), dev: dev(902), a: full({ age: 99 }) }).code, 'invalid', 'debug answers get the same checks');
+  eq(call({ op: 'screenout', debug: 1, rid: rid(903) }).debug, true, 'a debug screen-out is accepted');
+  eq([rows('RESPONSES').length, rows('REGISTER').length, rows('SCREENED_OUT').length], [nResp, nReg, nOut], 'debug never touches responses, register or screened-out count');
+  const dbg = rows('DEBUG');
+  eq(dbg.length, 2, 'two rows in the DEBUG tab');
+  ok(!JSON.stringify(dbg).includes('Debug Tester') && !JSON.stringify(dbg).includes('3001234567') && !('device' in dbg[0]), 'no name, mobile number or phone id in the DEBUG tab');
+  ok(dbg[0].cl_sum === d1.derived.cl_sum && dbg[0].age === full().age, 'DEBUG tab holds the answers and worked-out values');
+  const dsh = book.getSheetByName('DASHBOARD').getDataRange().getValues().map((r) => r.join(' | ')).join('\n');
+  ok(/Debug answers \(DEBUG tab\) \| 2 \| not study data/.test(dsh), 'dashboard shows the debug count apart');
+  ok(new RegExp('Responses received \\(main \\+ pilot\\) \\| ' + nResp + ' of').test(dsh), 'debug answers not counted towards the target');
+  S.ui.alerts.length = 0; S.ui.okcancel = ['cancel']; G('menuClearDebug()'); eq(rows('DEBUG').length, 2, 'Cancel keeps the debug answers');
+  S.ui.alerts.length = 0; G('menuClearDebug()'); eq(rows('DEBUG').length, 0, 'PI: clear debug answers empties the DEBUG tab');
+  eq(rows('RESPONSES').length, nResp, 'clearing debug leaves study responses alone');
+  S.ui.alerts.length = 0; G('menuClearDebug()'); ok(/Nothing to clear/.test(S.ui.alerts.pop().title), 'nothing to clear says so');
+  call({ op: 'submit', debug: 1, rid: rid(904), dev: dev(904), a: full(), secs: 400 });
+  S.user = 'other@x.org'; S.ui.alerts.length = 0; G('menuClearDebug()'); ok(/Not allowed/.test(S.ui.alerts.pop().title) && rows('DEBUG').length === 1, 'only the PI can clear debug answers'); S.user = PI;
+}
+
 // ================================================================ 4. links, export, erase
 S.webAppUrl = null; G('menuLink()'); ok(/Not deployed/.test(S.ui.alerts.pop().title), 'link menu explains deploying first');
 S.webAppUrl = 'https://script.google.com/macros/s/AKfycbTEST_deployment_id_123456/exec'; G('menuLink()');
 const linkMsg = S.ui.alerts.pop().msg;
 ok(linkMsg.includes('https://ir1s-vir1s.github.io/dps-survey/?d=AKfycbTEST_deployment_id_123456\n') && linkMsg.includes('?d=AKfycbTEST_deployment_id_123456&pilot=1') && linkMsg.includes('&pilot=1&poster=1') && /TEST copy/.test(linkMsg), 'link menu gives main and pilot links and both posters');
+ok(linkMsg.includes('?d=AKfycbTEST_deployment_id_123456&debug=1') && /DEBUG link/.test(linkMsg), 'link menu gives the debug link');
 G('setup()'); ok(/Nothing else is needed/.test(S.ui.alerts.pop().msg), 'setup on a deployed workbook says nothing else is needed');
 G('menuExport()');
 ok(/5 responses exported/.test(S.ui.alerts.pop().msg), 'export done');
@@ -218,12 +247,12 @@ function oldWorkbook(name, withRows) {
   const b = oldWorkbook('DPS Survey', false);
   eq(S.props.NAMES, 'off', 'the old survey had its name register off');
   G('setup()'); const m = S.ui.alerts.pop();
-  eq(b.getSheets().map((s) => s.getName()).sort(), ['CODEBOOK', 'DASHBOARD', 'LOG', 'REGISTER', 'RESPONSES', 'SCREENED_OUT'], 'an empty dual-practice workbook becomes the screen time workbook');
+  eq(b.getSheets().map((s) => s.getName()).sort(), ['CODEBOOK', 'DASHBOARD', 'DEBUG', 'LOG', 'REGISTER', 'RESPONSES', 'SCREENED_OUT'], 'an empty dual-practice workbook becomes the screen time workbook');
   ok(head('RESPONSES', b).indexOf('dp') < 0 && head('RESPONSES', b).indexOf('js1') < 0 && head('RESPONSES', b).indexOf('ts1') > 0, 'no old columns are left');
   eq([S.props.NAMES, S.props.SYSTEM, S.props.SCHEMA_VER], ['on', 'STS', '2'], 'name register switched ON, system and version recorded');
   ok(/dual-practice survey has been replaced \(old empty tabs removed\)/.test(m.msg), 'setup says the old survey was replaced');
   ok(rows('LOG', b).some((r) => /replaced/.test(r.detail)) && rows('LOG', b).some((r) => r.event === 'setup' && /1\.0/.test(r.detail)), 'the old log is kept and the change is logged');
-  G('setup()'); eq(b.getSheets().length, 6, 'running setup again changes nothing');
+  G('setup()'); eq(b.getSheets().length, 7, 'running setup again changes nothing');
 }
 {
   const b = oldWorkbook('DPS Survey', true);
@@ -256,7 +285,7 @@ function oldWorkbook(name, withRows) {
   eq(JSON.parse(S.props.MENU_ITEMS).map((x) => x[0]), J('MENU_ITEMS').map((x) => x[0]), 'menu rebuilt from the new version');
   eq(S.props.MENU_NAME, 'Screen Time Survey', 'menu renamed');
   ok(/raw\.githubusercontent\.com\/IR1S-VIR1S\/dps-survey\/main\/script\/DPS_Survey\.gs/.test(S.web.calls[0].url), 'fetches the published script from the same address');
-  eq(lb.getSheets().map((s) => s.getName()).sort(), ['CODEBOOK', 'DASHBOARD', 'LOG', 'REGISTER', 'RESPONSES', 'SCREENED_OUT'], 'the workbook now holds the screen time tabs');
+  eq(lb.getSheets().map((s) => s.getName()).sort(), ['CODEBOOK', 'DASHBOARD', 'DEBUG', 'LOG', 'REGISTER', 'RESPONSES', 'SCREENED_OUT'], 'the workbook now holds the screen time tabs');
   lctx.__b = JSON.stringify({ op: 'hello' });
   eq(JSON.parse(LG('doPost({postData:{contents:__b}})').getContent()).system, 'STS', 'the same web app address now answers as the screen time survey');
   S.ui.alerts.length = 0; LG('menuInstallUpdate()'); ok(/Already up to date/.test(S.ui.alerts.pop().title), 'second install: already up to date');
@@ -332,7 +361,7 @@ function oldWorkbook(name, withRows) {
   FG('menuInstallUpdate()');
   const msgs = S.ui.alerts.map((a) => a.title + ': ' + a.msg).join('\n');
   ok(/Set up complete/.test(msgs) && /Next: Deploy > New deployment > Web app/.test(msgs) && /Automatic updates: ON/.test(msgs) && !/TEST copy/.test(msgs), 'first install sets up a live (not TEST) workbook and says to deploy');
-  eq(fb.getSheets().map((s) => s.getName()).sort(), ['CODEBOOK', 'DASHBOARD', 'LOG', 'REGISTER', 'RESPONSES', 'SCREENED_OUT'], 'the new Sheet gets the survey tabs');
+  eq(fb.getSheets().map((s) => s.getName()).sort(), ['CODEBOOK', 'DASHBOARD', 'DEBUG', 'LOG', 'REGISTER', 'RESPONSES', 'SCREENED_OUT'], 'the new Sheet gets the survey tabs');
   eq([S.props.LIVE, S.props.NAMES, S.props.AUTO_UPDATE, S.props.PI_EMAIL], ['on', 'on', 'on', PI], 'open, names on, automatic updates on, PI recorded');
   ok(S.triggers.filter((t) => t.fn === 'doGet').length === 1, 'hourly update clock made on first install');
   S.webAppUrl = 'https://script.google.com/macros/s/AKfycbNEW_deployment_id_987654/exec';

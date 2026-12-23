@@ -261,6 +261,45 @@ let phoneNo = 1000000;
     S.props.NAMES = 'on';
   }
 
+  // ---------------------------------------------------------------- 8b. debug link: Fill on every screen, closed survey, no study data
+  {
+    const DURL = URL + '&debug=1';
+    const nResp = rows('RESPONSES').length, nOut = rows('SCREENED_OUT').length;
+    S.props.LIVE = 'off';
+    const { c, p } = await newPhone('debug');
+    // this phone has already answered the real survey: debug must still work
+    await p.goto(URL); await p.evaluate(() => { const k = Object.keys(localStorage).filter((x) => /^sts-cfg-/.test(x))[0]; localStorage.setItem(k.replace('cfg', 'done'), '1'); });
+    await p.goto(DURL); await p.waitForSelector('#f-elig_month');
+    await p.waitForFunction(() => /DEBUG link/.test(document.getElementById('testbar').textContent) && !document.getElementById('testbar').classList.contains('hidden'));
+    ok(/page [0-9a-f]{12}/.test(await p.locator('#testbar').textContent()), 'debug bar shows the page build');
+    ok(await h1(p) === 'Before you start', 'debug link opens the survey even when it is closed and this phone has answered');
+    let steps = 0;
+    while (await p.locator('#fill').count() && steps < 10) {
+      await p.locator('#fill').click(); steps++;
+      if (steps === 4) await shot(p, '20-debug-filled');
+      await p.locator('#next').click();
+    }
+    ok(steps === 7 && await h1(p) === 'Check and send' && await p.locator('.rev.bad').count() === 0, 'Fill completes every screen with valid answers (' + steps + ' screens)');
+    await p.locator('#next').click();
+    await waitH1(p, 'Debug answer received');
+    ok(/DBG-\d{4} is in the DEBUG tab/.test(await p.locator('main').textContent()), 'debug result names the DBG number');
+    const d = rows('DEBUG').pop();
+    ok(await p.locator('.dtab tr').count() >= 4 && (await p.locator('.dtab').textContent()).includes(String(d.cl_sum)), 'page shows the worked-out values from the workbook');
+    await shot(p, '21-debug-result', true);
+    ok(rows('RESPONSES').length === nResp, 'debug answer not in RESPONSES');
+    await p.locator('#again').click();
+    ok(await h1(p) === 'Before you start' && await p.locator('#f-elig_month button.on').count() === 0, 'Start a new test gives a blank survey');
+    await p.locator('#f-elig_month button[data-v="0"]').click(); await p.locator('#next').click();
+    await waitH1(p, 'Thank you');
+    ok(/nothing was counted/.test(await p.locator('main').textContent()) && rows('SCREENED_OUT').length === nOut, 'debug screen-out is not counted');
+    await p.goto(DURL); await p.waitForSelector('#f-elig_month');
+    ok(await h1(p) === 'Before you start', 'debug link is not locked after a screen-out');
+    await p.goto(URL); await p.waitForSelector('main h1');
+    ok(await h1(p) === 'Already answered', 'the real link on this phone is unchanged by debug runs');
+    S.props.LIVE = 'on';
+    await c.close();
+  }
+
   // ---------------------------------------------------------------- 9. survey closed
   {
     S.props.LIVE = 'off';

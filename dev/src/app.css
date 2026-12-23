@@ -79,3 +79,7 @@ p { margin: 0 0 10px; }
   html, body { background: #ffffff; color: #000000; }
   .poster .muted { color: #333333; }
 }
+/* debug link */
+.dtab { width: 100%; border-collapse: collapse; font-size: 14px; }
+.dtab td { padding: 6px 4px; border-top: 1px solid var(--line); }
+.dtab td.num { text-align: right; font-weight: 700; white-space: nowrap; }

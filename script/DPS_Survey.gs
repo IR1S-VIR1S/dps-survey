@@ -12,7 +12,7 @@
  */
 
 const CFG = {
-  VERSION: '2.1',
+  VERSION: '2.2',
   SCHEMA_VER: 2,
   MENU: 'Screen Time Survey',
   SYSTEM: 'STS',
@@ -234,11 +234,13 @@ function sectionKeys_(sec) { var out = []; FIELDS.forEach(function (f) { if (f.s
 //  GOOGLE SERVICES (workbook side only; never copied into the survey page)
 // ======================================================================================================
 
-const TABS = { R: 'RESPONSES', G: 'REGISTER', C: 'CODEBOOK', D: 'DASHBOARD', S: 'SCREENED_OUT', L: 'LOG' };
+const TABS = { R: 'RESPONSES', G: 'REGISTER', C: 'CODEBOOK', D: 'DASHBOARD', S: 'SCREENED_OUT', L: 'LOG', X: 'DEBUG' };
 const DATA_KEYS = (function () { var k = []; FIELDS.forEach(function (f) { if (f.store !== 'register') k = k.concat(keysOf_(f)); }); return k; })();
 const R_HEAD = ['response_id', 'submitted_at', 'pilot', 'duration_sec', 'device', 'rid', 'build'].concat(DATA_KEYS).concat(DERIVED.map(function (d) { return d.key; })).concat(['flag_fast', 'flag_dup', 'dup_of']);
 const G_HEAD = ['response_id', 'consent_at'].concat(CONSENT.map(function (c) { return c[0]; })).concat(['p_name', 'p_phone']);
 const S_HEAD = ['time', 'rid', 'pilot'];
+// Debug link answers: kept apart from the study, never counted or exported, no name or mobile number stored.
+const X_HEAD = ['debug_id', 'submitted_at', 'duration_sec', 'build', 'rid'].concat(DATA_KEYS).concat(DERIVED.map(function (d) { return d.key; }));
 const C_HEAD = ['variable', 'label', 'type', 'codes', 'shown_when', 'source'];
 const L_HEAD = ['time', 'event', 'detail', 'by'];
 const OLD_TABS = ['RESPONSES', 'REGISTER', 'CODEBOOK', 'DASHBOARD'];
@@ -246,18 +248,19 @@ const TZ = 'Asia/Karachi';
 const MENU_ITEMS = [
   ['PI: set up or repair', 'setup'],
   ['PI: refresh the dashboard', 'menuRefresh'],
-  ['PI: survey and pilot links, QR posters', 'menuLink'],
+  ['PI: survey, pilot and debug links, QR posters', 'menuLink'],
   ['PI: export (SPSS and Excel)', 'menuExport'],
   ['PI: open or close the survey', 'menuLive'],
   ['PI: name register on or off', 'menuNames'],
   ['PI: erase all test responses', 'menuErase'],
+  ['PI: clear debug answers', 'menuClearDebug'],
   ['PI: automatic updates on or off', 'menuAuto']
 ];
-const RELEASE_NOTE = 'Version 2.1: updates now install themselves every hour (switch in the menu); the Dashboard shows the script version. Version 2.0 replaced the dual-practice survey with the screen time study: 1-month screening question, consent with name and mobile number, Sections 1 to 5 of the revised Annexure A, pilot link, factor sums and means, flags for fast and repeat responses, dashboard by department and PGY, SPSS and Excel export.';
+const RELEASE_NOTE = 'Version 2.2: debug link for testing (works even when the survey is closed; answers go to a separate DEBUG tab, are never counted or exported, and no name or mobile number is kept; the page shows the worked-out scores after each test). Version 2.1: updates now install themselves every hour (switch in the menu); the Dashboard shows the script version. Version 2.0 replaced the dual-practice survey with the screen time study: 1-month screening question, consent with name and mobile number, Sections 1 to 5 of the revised Annexure A, pilot link, factor sums and means, flags for fast and repeat responses, dashboard by department and PGY, SPSS and Excel export.';
 function exports_() {
   return { VERSION: CFG.VERSION, RELEASE_NOTE: RELEASE_NOTE, SCHEMA_VER: CFG.SCHEMA_VER, MENU: CFG.MENU, MENU_ITEMS: MENU_ITEMS,
     setup: setup, setupQuiet: setupQuiet, doPost: doPost, doGet: doGet, menuRefresh: menuRefresh, menuLink: menuLink, menuExport: menuExport,
-    menuLive: menuLive, menuNames: menuNames, menuErase: menuErase, menuAuto: menuAuto, onOpen: onOpen };
+    menuLive: menuLive, menuNames: menuNames, menuErase: menuErase, menuClearDebug: menuClearDebug, menuAuto: menuAuto, onOpen: onOpen };
 }
 
 function props_() { return PropertiesService.getScriptProperties(); }
@@ -356,8 +359,8 @@ function setup() {
   ui.alert('Set up complete', 'Version ' + CFG.VERSION + (isTest_() ? ' (TEST copy)' : '') + ': ' + CFG.SHORT + '.\n\nSurvey: ' + (on_('LIVE') ? 'OPEN' : 'CLOSED') + '\nName register: ' + (on_('NAMES') ? 'ON' : 'OFF') +
     '\nAutomatic updates: ' + autoText_() +
     (r.moved ? '\n\nThe dual-practice survey has been replaced (' + r.moved + ').' : '') +
-    (deployed ? '\n\nNothing else is needed: the survey link is unchanged. "' + CFG.MENU + ' > PI: survey and pilot links, QR posters" shows both links.'
-      : '\n\nNext: Deploy > New deployment > Web app (Execute as Me, Anyone), then "' + CFG.MENU + ' > PI: survey and pilot links, QR posters".'), ui.ButtonSet.OK);
+    (deployed ? '\n\nNothing else is needed: the survey link is unchanged. "' + CFG.MENU + ' > PI: survey, pilot and debug links, QR posters" shows the links.'
+      : '\n\nNext: Deploy > New deployment > Web app (Execute as Me, Anyone), then "' + CFG.MENU + ' > PI: survey, pilot and debug links, QR posters".'), ui.ButtonSet.OK);
 }
 // The same set-up with no pop-ups: run by an automatic update (no one is at the screen).
 function setupQuiet() { return setupCore_(); }
@@ -376,6 +379,7 @@ function setupCore_() {
   c.getRange(2, 1, rows.length, C_HEAD.length).setValues(rows);
   dash_();
   tab_(TABS.S, S_HEAD);
+  tab_(TABS.X, X_HEAD);
   tab_(TABS.L, L_HEAD);
   var blank = ss.getSheetByName('Sheet1');
   if (blank && ss.getSheets().length > 1 && blank.getLastRow() === 0) ss.deleteSheet(blank);
@@ -383,7 +387,7 @@ function setupCore_() {
   var prot = g.protect().setDescription('Name register: PI only');
   try { prot.removeEditors(prot.getEditors()); if (prot.canDomainEdit()) prot.setDomainEdit(false); } catch (e) { /* owner always keeps access */ }
   try { g.hideSheet(); } catch (e) { /* hiding is a courtesy, the protection is the control */ }
-  [TABS.R, TABS.C, TABS.S, TABS.L].forEach(function (n) {
+  [TABS.R, TABS.C, TABS.S, TABS.L, TABS.X].forEach(function (n) {
     var p = ss.getSheetByName(n).protect().setDescription(n + ': written by the script only');
     try { p.removeEditors(p.getEditors()); } catch (e) { /* ignore */ }
   });
@@ -419,6 +423,7 @@ function doPost(e) {
 function screenout_(req) {
   var rid = String(req.rid || '');
   if (!/^[0-9a-f]{16,40}$/.test(rid)) return { ok: false, code: 'bad', error: 'Bad request.' };
+  if (req.debug) return { ok: true, debug: true };            // a debug run is never counted
   var lock = LockService.getScriptLock();
   try { lock.waitLock(20000); } catch (err) { return { ok: false, code: 'busy', error: 'Busy.' }; }
   try {
@@ -432,6 +437,7 @@ function screenout_(req) {
 
 function nameKey_(n) { return String(n || '').toLowerCase().replace(/[^\p{L}]+/gu, ' ').trim(); }
 function submit_(req) {
+  if (req.debug) return debugSubmit_(req);
   if (!on_('LIVE')) return { ok: false, code: 'closed', error: 'The survey is closed.' };
   var rid = String(req.rid || ''), dev = String(req.dev || '');
   if (!/^[0-9a-f]{16,40}$/.test(rid) || !/^[0-9a-f]{16,40}$/.test(dev)) return { ok: false, code: 'bad', error: 'Bad request.' };
@@ -477,11 +483,51 @@ function submit_(req) {
   return { ok: true, id: id };
 }
 
+// Debug link: same checks as a real answer, but it goes to the DEBUG tab only. No closed-survey refusal, no one-per-phone
+// rule, no repeat check, nothing in the register. The worked-out values are sent back so the page can show them.
+function debugSubmit_(req) {
+  var rid = String(req.rid || '');
+  if (!/^[0-9a-f]{16,40}$/.test(rid)) return { ok: false, code: 'bad', error: 'Bad request.' };
+  var ctx = { names: on_('NAMES') };
+  var a = clean_(req.a || {}, ctx);
+  var errors = validate_(a, ctx);
+  if (Object.keys(errors).length) return { ok: false, code: 'invalid', errors: errors, error: 'Some answers need attention.' };
+  var secs = Number(req.secs);
+  secs = secs >= 0 && secs < 7 * 86400 ? Math.round(secs) : '';
+  var d = derive_(a), lock = LockService.getScriptLock(), id;
+  try { lock.waitLock(20000); } catch (err) { return { ok: false, code: 'busy', error: 'Busy, trying again shortly.' }; }
+  try {
+    var sh = tab_(TABS.X, X_HEAD), have = rows_(sh), max = 0;
+    for (var i = 0; i < have.length; i++) {
+      if (String(have[i].rid) === rid) return { ok: true, debug: true, id: String(have[i].debug_id), derived: d, again: true };
+      var n = Number(String(have[i].debug_id).replace('DBG-', '')); if (n > max) max = n;
+    }
+    id = 'DBG-' + ('0000' + (max + 1)).slice(-4);
+    var row = Object.assign({ debug_id: id, submitted_at: now_(), duration_sec: secs, build: String(req.build || '').slice(0, 20), rid: rid }, d);
+    DATA_KEYS.forEach(function (k) { row[k] = a[k] === undefined ? '' : a[k]; });
+    append_(sh, row);
+  } finally { lock.releaseLock(); }
+  log_('debug answer', id);
+  try { refresh_(); } catch (err) { log_('dashboard error', String(err && err.message || err)); }
+  return { ok: true, debug: true, id: id, derived: d };
+}
+function menuClearDebug() {
+  if (!piOnly_()) return;
+  var ui = ui_(), sh = ss_().getSheetByName(TABS.X), n = sh ? Math.max(0, sh.getLastRow() - 1) : 0;
+  if (!n) { ui.alert('Nothing to clear', 'There are no debug answers.', ui.ButtonSet.OK); return; }
+  if (ui.alert('Clear debug answers?', n + ' debug answers will be removed from the DEBUG tab. Study responses are not touched.', ui.ButtonSet.OK_CANCEL) !== ui.Button.OK) return;
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try { sh.getRange(2, 1, sh.getLastRow() - 1, sh.getMaxColumns()).clearContent(); } finally { lock.releaseLock(); }
+  log_('debug cleared', n + ' debug answers');
+  refresh_();
+  ui.alert('Cleared', n + ' debug answers removed.', ui.ButtonSet.OK);
+}
+
 // ---------------------------------------------------------------- dashboard
 function dash_() { var ss = ss_(); return ss.getSheetByName(TABS.D) || ss.insertSheet(TABS.D); }
 function pct_(n, d) { return d ? Math.round(1000 * n / d) / 10 + '%' : ''; }
 function refresh_() {
-  var resp = rows_(tab_(TABS.R, R_HEAD)), n = resp.length, outs = rows_(tab_(TABS.S, S_HEAD)).length;
+  var resp = rows_(tab_(TABS.R, R_HEAD)), n = resp.length, outs = rows_(tab_(TABS.S, S_HEAD)).length, dbg = rows_(tab_(TABS.X, X_HEAD)).length;
   var pilot = resp.filter(function (r) { return String(r.pilot) === '1'; }).length;
   var out = [
     [CFG.SHORT + (isTest_() ? ' (TEST copy)' : ''), '', ''],
@@ -495,6 +541,7 @@ function refresh_() {
     ['  through the main link', n - pilot, ''],
     ['  through the pilot link', pilot, ''],
     ['Screened out (under 1 month in post)', outs, 'not counted'],
+    ['Debug answers (DEBUG tab)', dbg, 'not study data'],
     ['', '', ''],
     ['By department', 'Responses', 'Share']
   ];
@@ -528,12 +575,13 @@ function deploymentId_() {
   var m = /\/macros\/s\/([A-Za-z0-9_-]{20,})\/(exec|dev)/.exec(url);
   return m && m[2] === 'exec' ? m[1] : '';
 }
-function surveyLink_(pilot) { var d = deploymentId_(); return d ? CFG.APP_URL + '?d=' + d + (pilot ? '&pilot=1' : '') : ''; }
+function surveyLink_(pilot) { var d = deploymentId_(); return d ? CFG.APP_URL + '?d=' + d + (pilot === 'debug' ? '&debug=1' : pilot ? '&pilot=1' : '') : ''; }
 function menuLink() {
   if (!piOnly_()) return;
   var link = surveyLink_(false), pl = surveyLink_(true), ui = ui_();
   if (!link) { ui.alert('Not deployed yet', 'Deploy the web app first: Deploy > New deployment > type Web app, Execute as Me, Who has access Anyone > Deploy. Then use this menu again.', ui.ButtonSet.OK); return; }
   ui.alert('Survey links', 'MAIN survey link (send or print this):\n' + link + '\n\nPILOT link (answers are marked as pilot and still count towards ' + CFG.TARGET + '):\n' + pl +
+    '\n\nDEBUG link (for you only, to test; works even when the survey is closed; answers go to the DEBUG tab and are never counted or exported; do not share):\n' + surveyLink_('debug') +
     '\n\nPrintable QR posters (open on a computer and print):\nMain: ' + link + '&poster=1\nPilot: ' + pl + '&poster=1' +
     (on_('LIVE') ? '' : '\n\nThe survey is CLOSED: the links show "closed" until you open it.') + (isTest_() ? '\n\nThis is the TEST copy: use these links only for practice.' : ''), ui.ButtonSet.OK);
 }

@@ -1,5 +1,5 @@
 // PG Screen Time Survey page. Questions, checks and totals come from logic.js, which build.js copies from
-// DPS_Survey.gs, so this page and the workbook can never disagree. A link with &pilot=1 marks answers as pilot. Answers stay on this phone only until they are
+// DPS_Survey.gs, so this page and the workbook can never disagree. A link with &pilot=1 marks answers as pilot; &debug=1 sends test answers to the DEBUG tab only. Answers stay on this phone only until they are
 // sent; nothing is kept after a successful send except a mark that this phone has answered.
 'use strict';
 const BUILD_ID = '__BUILD__';
@@ -15,14 +15,16 @@ const QS = new URLSearchParams(location.search);
 const okD = (d) => /^[A-Za-z0-9_-]{20,120}$/.test(d || '');
 let D = okD(QS.get('d')) ? QS.get('d') : (okD(LS.get('sts-d')) ? LS.get('sts-d') : '');
 if (okD(QS.get('d'))) LS.set('sts-d', D);
-const K = (n) => 'sts-' + n + '-' + D.slice(-16);
+const DEBUG = QS.get('debug') === '1' && QS.get('pilot') !== '1';
+// Debug runs keep their own storage, so testing never marks this phone as having answered the real survey.
+const K = (n) => 'sts-' + n + (DEBUG ? '-dbg' : '') + '-' + D.slice(-16);
 const PILOT = QS.get('pilot') === '1';
 const API = () => 'https://script.google.com/macros/s/' + D + '/exec';
 const hex = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => ('0' + b.toString(16)).slice(-2)).join('');
 function device() { let d = LS.get('sts-dev'); if (!/^[0-9a-f]{32}$/.test(d || '')) { d = hex(16); LS.set('sts-dev', d); } return d; }
 
 const STEPS = ['screen', 'consent', 's1', 's2', 's3', 's4', 's5', 'review'];
-const T = { cfg: jget(K('cfg')) || { names: false, live: true, test: false }, a: {}, step: 0, started: null, errors: {}, screen: 'form', msg: '', busy: false };
+const T = { cfg: jget(K('cfg')) || { names: false, live: true, test: false }, a: {}, step: 0, started: null, errors: {}, screen: 'form', msg: '', busy: false, result: null };
 const draft = jget(K('draft'));
 if (draft && draft.a) { T.a = draft.a; T.step = Math.min(Math.max(0, draft.step | 0), STEPS.length - 1); T.started = draft.started || null; }
 const ctx = () => ({ names: !!T.cfg.names });
@@ -160,14 +162,20 @@ function reviewScreen() {
 function msgScreen(title, lines, cls) { return [el('div', { class: 'card msg ' + (cls || '') }, [el('h1', { text: title })].concat(lines.map((l) => el('p', { text: l }))))]; }
 
 function render() {
-  document.getElementById('testbar').classList.toggle('hidden', !T.cfg.test);
+  const tb = document.getElementById('testbar');
+  tb.textContent = DEBUG ? 'DEBUG link: test answers, not study data' + (T.cfg.version ? ' | script ' + T.cfg.version : '') + ' | page ' + BUILD_ID : 'TEST copy: practice only, not study data';
+  tb.classList.toggle('hidden', !(T.cfg.test || DEBUG));
   const m = main(), bar = document.getElementById('progbar');
   let kids = [], foot = null;
   if (T.screen === 'nolink') kids = msgScreen('Survey link needed', ['Please open this survey from the link or QR code you were given.']);
   else if (T.screen === 'closed') kids = msgScreen('The survey is closed', [LS.get(K('out')) ? 'Your answers are kept on this phone and will be sent if the survey opens again. Open this page again later.' : 'Thank you for your interest.']);
   else if (T.screen === 'screened') {
     kids = msgScreen('Thank you', ['This survey is for trainees who have been in their current training post for at least 1 month, so you do not need to answer it now.', 'No answers have been kept.'], 'good');
+    if (DEBUG) kids.push(el('p', { class: 'muted center', text: 'Debug: nothing was counted.' }));
     foot = el('div', { class: 'foot' }, [el('button', { type: 'button', class: 'btn ghost', id: 'unscreen', onclick: () => { LS.del(K('screened')); delete T.a.elig_month; T.step = 0; T.screen = 'form'; saveDraft(); render(); } }, 'I chose the wrong answer')]);
+  } else if (T.screen === 'debugdone') {
+    kids = debugDone();
+    foot = el('div', { class: 'foot' }, [el('button', { type: 'button', class: 'btn primary', id: 'again', onclick: restart }, 'Start a new test')]);
   } else if (T.screen === 'done') kids = msgScreen('Thank you', ['Your response has been received. You may close this page.'], 'good');
   else if (T.screen === 'already') kids = msgScreen('Already answered', ['This phone has already sent a response to this survey. Thank you.'], 'good');
   else if (T.screen === 'queued') {
@@ -180,10 +188,11 @@ function render() {
     if (T.msg) kids.unshift(el('div', { class: 'card warnbox', role: 'alert', text: T.msg }));
     foot = el('div', { class: 'foot' }, [
       T.step > 0 ? el('button', { type: 'button', class: 'btn ghost', id: 'back', onclick: back }, 'Back') : null,
+      DEBUG && step !== 'review' ? el('button', { type: 'button', class: 'btn ghost', id: 'fill', onclick: fillTest }, 'Fill') : null,
       el('button', { type: 'button', class: 'btn primary', id: 'next', onclick: next },
         step === 'screen' ? 'Continue' : step === 'consent' ? 'Agree and start' : step === 'review' ? 'Send my answers' : step === 's5' ? 'Review' : 'Next')]);
   }
-  bar.style.width = (T.screen === 'form' ? Math.round(100 * T.step / (STEPS.length - 1)) : T.screen === 'done' || T.screen === 'already' ? 100 : 0) + '%';
+  bar.style.width = (T.screen === 'form' ? Math.round(100 * T.step / (STEPS.length - 1)) : T.screen === 'done' || T.screen === 'already' || T.screen === 'debugdone' ? 100 : 0) + '%';
   m.replaceChildren.apply(m, kids.concat(foot ? [foot] : []));
 }
 
@@ -211,7 +220,7 @@ async function send() {
   let item = jget(K('out'));
   if (!item) {
     const c = ctx();
-    item = { rid: hex(16), dev: device(), pilot: PILOT ? 1 : 0, a: clean_(T.a, c), secs: T.started ? Math.round((Date.now() - T.started) / 1000) : null, build: BUILD_ID };
+    item = { rid: hex(16), dev: device(), pilot: PILOT ? 1 : 0, debug: DEBUG ? 1 : 0, a: clean_(T.a, c), secs: T.started ? Math.round((Date.now() - T.started) / 1000) : null, build: BUILD_ID };
     LS.set(K('out'), JSON.stringify(item));
   }
   T.busy = true; T.screen = 'sending'; render();
@@ -219,6 +228,7 @@ async function send() {
   try { r = await post(Object.assign({ op: 'submit' }, item)); } catch (e) { r = null; }
   T.busy = false;
   if (!r || (!r.ok && (r.code === 'busy' || r.code === 'setup'))) { T.screen = 'queued'; render(); return; }
+  if (r.ok && r.debug) { LS.del(K('out')); LS.del(K('draft')); T.result = { id: r.id, derived: r.derived || {}, a: item.a }; T.screen = 'debugdone'; render(); window.scrollTo(0, 0); return; }
   if (r.ok) { LS.set(K('done'), '1'); LS.del(K('out')); LS.del(K('draft')); T.screen = 'done'; render(); return; }
   if (r.code === 'already') { LS.set(K('done'), '1'); LS.del(K('out')); LS.del(K('draft')); T.screen = 'already'; render(); return; }
   if (r.code === 'closed') { T.cfg.live = false; T.screen = 'closed'; render(); return; }
@@ -234,15 +244,55 @@ async function send() {
 }
 // "No" to the 1-month question: only the event is sent (no answers), and the page says thank you.
 function screenOut() {
-  LS.set(K('screened'), '1'); LS.del(K('draft'));
+  if (!DEBUG) LS.set(K('screened'), '1');
+  LS.del(K('draft'));
   T.a = { elig_month: 0 }; T.errors = {}; T.screen = 'screened'; render(); window.scrollTo(0, 0);
   let item = jget(K('sout'));
+  if (DEBUG) return;                                        // a debug run sends nothing for a screen-out
   if (!item) { item = { rid: hex(16), pilot: PILOT ? 1 : 0 }; LS.set(K('sout'), JSON.stringify(item)); }
   post(Object.assign({ op: 'screenout' }, item)).then((r) => { if (r && r.ok) LS.del(K('sout')); }).catch(() => {});
 }
 function retryOut() { const item = jget(K('sout')); if (item && navigator.onLine !== false) post(Object.assign({ op: 'screenout' }, item)).then((r) => { if (r && r.ok) LS.del(K('sout')); }).catch(() => {}); }
 function retry() {
   retryOut(); if (T.screen === 'queued' && navigator.onLine !== false) send(); }
+
+// ---------------------------------------------------------------- debug link (?debug=1): fill, send, see the worked-out values
+const pickOf = (arr) => arr[Math.floor(Math.random() * arr.length)];
+function testValue(f) {
+  if (f.type === 'tick') return 1;
+  if (f.type === 'name') return 'Debug Tester';
+  if (f.type === 'phone') return '03001234567';
+  if (f.type === 'text') return 'Debug';
+  if (f.type === 'int') { const lo = f.min === undefined ? 0 : f.min, hi = f.max === undefined ? lo + 20 : f.max; return lo + Math.floor(Math.random() * (hi - lo + 1)); }
+  if (f.type === 'dec') { const lo = f.min || 0, hi = Math.min(f.max === undefined ? 12 : f.max, 12); return Math.round((lo + Math.random() * (hi - lo)) * 2) / 2; }
+  if (f.codes) return pickOf(f.codes)[0];
+  return '';
+}
+// Fills every question on this screen that is still blank with a valid test answer (Yes to the screening question).
+function fillTest() {
+  const step = STEPS[T.step], c = ctx();
+  for (let round = 0; round < 3; round++) {
+    FIELDS.filter((f) => f.sec === step && shown_(f, T.a, c)).forEach((f) => {
+      if (f.key === 'elig_month') { T.a.elig_month = 1; return; }
+      if (f.type === 'many') { if (!f.items.some(([k]) => String(T.a[k]) === '1')) T.a[pickOf(f.items.filter(([k]) => k !== f.alone))[0]] = 1; return; }
+      if (blank_(T.a[f.key])) T.a[f.key] = testValue(f);
+    });
+  }
+  // Any value the shared checks still refuse (for example two linked hour boxes) is set again until it passes.
+  for (let i = 0; i < 40; i++) {
+    const errs = validate_(clean_(T.a, c), c, step), bad = Object.keys(errs);
+    if (!bad.length) break;
+    bad.forEach((k) => { const f = fieldOf_(k); if (f && f.type !== 'many') T.a[k] = testValue(f); });
+  }
+  T.errors = {}; saveDraft(); render();
+}
+function debugDone() {
+  const r = T.result || { derived: {} }, rows = [];
+  DERIVED.forEach((d) => { let v = r.derived[d.key]; const code = d.codes && d.codes.filter((x) => String(x[0]) === String(v))[0]; if (code) v = v + ' = ' + code[1]; rows.push(el('tr', {}, [el('td', { text: d.label }), el('td', { class: 'num', text: v === '' || v === undefined ? '(blank)' : String(v) })])); });
+  return [el('div', { class: 'card msg good' }, [el('h1', { text: 'Debug answer received' }), el('p', { text: (r.id || '') + ' is in the DEBUG tab. It is not counted and not exported.' })]),
+    el('div', { class: 'card' }, [el('h3', { class: 'sub', text: 'Worked out by the workbook' }), el('table', { class: 'dtab' }, rows)])];
+}
+function restart() { LS.del(K('draft')); LS.del(K('out')); T.a = {}; T.step = 0; T.started = null; T.errors = {}; T.result = null; T.msg = ''; T.screen = 'form'; render(); window.scrollTo(0, 0); }
 
 // ---------------------------------------------------------------- printable QR poster (?poster=1)
 function poster() {
@@ -264,13 +314,13 @@ function poster() {
 async function start() {
   if (!D) { T.screen = 'nolink'; render(); return; }
   if (QS.get('poster')) { poster(); return; }
-  if (LS.get(K('done'))) { T.screen = 'already'; render(); return; }
-  if (LS.get(K('screened'))) { T.screen = 'screened'; render(); retryOut(); return; }
+  if (!DEBUG && LS.get(K('done'))) { T.screen = 'already'; render(); return; }
+  if (!DEBUG && LS.get(K('screened'))) { T.screen = 'screened'; render(); retryOut(); return; }
   const pending = !!jget(K('out'));
   render();
   await hello();
   if (pending) { send(); return; }
-  if (T.cfg.live === false) T.screen = 'closed';
+  if (T.cfg.live === false && !DEBUG) T.screen = 'closed';
   render();
 }
 window.addEventListener('online', retry);

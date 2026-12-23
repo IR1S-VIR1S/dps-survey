@@ -1,5 +1,14 @@
 # HANDOFF: PG survey repository
 
+## 23 Dec 2026: version 2.2 (script), debug link; page build 2b27b4525785
+- Debug link: the main link plus &debug=1, shown in "PI: survey, pilot and debug links, QR posters". Works when the survey is closed and on a phone that already answered; own storage on the phone (sts-*-dbg-*), so it never marks the phone as answered.
+- Answers get the same checks, then go to a new DEBUG tab (DBG-0001...), with answers and worked-out values only: no name, mobile number or phone id. Never in RESPONSES, REGISTER, SCREENED_OUT, the target count or the export. Dashboard shows the debug count apart.
+- Page in debug: amber bar with script version and page build; a Fill button fills each screen with valid test answers; after sending it shows the worked-out values returned by the workbook; Start a new test.
+- New menu item "PI: clear debug answers" (PI only, OK/Cancel).
+- Anyone holding the debug link can write to the DEBUG tab; it is never study data. Do not share it.
+- Installs itself within an hour through the automatic updater (VERSION 2.2).
+- Tests: run.js 177/177; e2e 88/88, three runs.
+
 ## 21 Dec 2026: Loader 3 (menu "Screen Time Survey") for a brand-new workbook
 - The PI could not find the old workbook, so a new Sheet is set up from scratch: paste Loader.gs and appsscript.json, PI: install update once, then Deploy > New deployment. The old deployment link (if still alive) runs DPS 1.0 and must not be used.
 - run.js 159/159 (adds the brand-new workbook path).
