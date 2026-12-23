@@ -102,6 +102,8 @@ main h2.confh { background: #3b2a6b; color: #fff; }
 .lock h1 { margin: 0 0 4px; font-size: 24px; } .lock p { margin: 0 0 18px; color: #cfe7e3; }
 .joinbox { width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 10px; text-align: left; }
 .joinbox label { font-weight: 700; } .joinbox input { height: 56px; border-radius: 12px; border: 0; padding: 0 14px; font-size: 24px; letter-spacing: .18em; text-align: center; background: #fff; color: #14211f; text-transform: uppercase; }
+.joinbox input[type=url] { font-size: 15px; letter-spacing: 0; text-transform: none; text-align: left; height: 52px; }
+.lock .btn.ghostw { background: transparent; color: #fff; border-color: rgba(255,255,255,.6); }
 .lock .btn.primary { background: #fff; color: var(--brand); border-color: #fff; }
 .lock .err { color: #ffd2cc; min-height: 22px; font-weight: 600; text-align: center; }
 .jsteps { text-align: left; color: #cfe7e3; font-size: 14px; max-width: 340px; padding-left: 20px; margin-top: 22px; }

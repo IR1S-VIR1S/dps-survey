@@ -317,9 +317,11 @@ let phoneNo = 1000000;
     const { c, p } = await newPhone('pi', { permissions: ['clipboard-read', 'clipboard-write'] });
     await p.goto(URL0 + 'pi.html?d=' + DEP); await p.waitForSelector('.lock');
     await shot(p, '30-pi-nolink');
-    ok(/my phone app link/.test(await p.locator('.lock').textContent()), 'without the private link the app says where to get it');
+    ok(/my phone app link/.test(await p.locator('.lock').textContent()) && await p.locator('#paste').count() === 1, 'without the private link the app offers a paste box');
+    await p.fill('#paste', 'https://example.org/nothing'); await p.locator('#connect').click();
+    ok(/not your PI app link/.test(await p.locator('#cmsg').textContent()), 'a wrong pasted link is refused');
     await p.goto(linkOf()); await p.waitForSelector('.hero .big b');
-    ok(!/[?&]k=/.test(p.url()), 'the key is taken out of the address bar');
+    ok(/[?&]k=[0-9a-f]{48}/.test(p.url()), 'the key stays in the address, so Add to Home Screen keeps it');
     const n = rows('RESPONSES').length;
     ok(await p.locator('.hero .big b').textContent() === String(n) && /of 157/.test(await p.locator('.hero .big').textContent()), 'opening the link shows the dashboard at once, no code');
     ok(await p.locator('.spark .sc').count() === 14 && await p.locator('.barrow').count() > 0, 'last 14 days and department bars shown');
@@ -359,6 +361,11 @@ let phoneNo = 1000000;
     await p.waitForSelector('.lock');
     ok(await p.evaluate(() => !localStorage.getItem('stspi-token') && !localStorage.getItem('stspi-data')), 'Disconnect removes the key and the saved dashboard');
     await c.close();
+    // iPhone Home Screen copy: own empty storage, opened at the address it was added with
+    { const hs = await newPhone('homescreen'); const l = linkOf(); await hs.p.goto(l); await hs.p.waitForSelector('.hero'); ok(true, 'a fresh copy opened from the saved address connects by itself');
+      const pa = await newPhone('paste'); await pa.p.goto(URL0 + 'pi.html'); await pa.p.waitForSelector('#paste');
+      await pa.p.fill('#paste', 'Your PI app link: ' + l.replace(URL0, 'https://ir1s-vir1s.github.io/dps-survey/')); await pa.p.locator('#connect').click(); await pa.p.waitForSelector('.hero');
+      ok(true, 'pasting the link (with other text around it) connects an empty copy'); await hs.c.close(); await pa.c.close(); }
     // disconnected from the Sheet: the app returns to the start screen with a message
     const ph2 = await newPhone('pi2');
     await ph2.p.goto(linkOf()); await ph2.p.waitForSelector('.hero');

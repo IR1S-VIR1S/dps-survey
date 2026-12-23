@@ -2,7 +2,7 @@
 // The workbook sends counts, flags and links only (never names or mobile numbers). The last copy is kept on the
 // phone so the dashboard opens with no signal; it says when it was last updated.
 'use strict';
-const BUILD_ID = '36cbb36f28ad';
+const BUILD_ID = 'c2c6365e78e7';
 const LS = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } },
@@ -11,11 +11,18 @@ const LS = {
 const QS = new URLSearchParams(location.search);
 const okD = (d) => /^[A-Za-z0-9_-]{20,120}$/.test(d || '');
 if (okD(QS.get('d'))) LS.set('stspi-d', QS.get('d'));
-// The private link carries the key: keep it on the phone and take it out of the address bar.
-if (/^[0-9a-f]{48}$/.test(QS.get('k') || '')) { if (LS.get('stspi-token') !== QS.get('k')) LS.del('stspi-data'); LS.set('stspi-token', QS.get('k')); }
-if (QS.get('k')) { try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ } }
-const D = LS.get('stspi-d') || '';
-const API = () => 'https://script.google.com/macros/s/' + D + '/exec';
+// The private link carries the key. It stays in the address on purpose: an iPhone Home Screen copy has its own storage
+// and starts from the address it was added with (the manifest has no start_url), so it must carry the key itself.
+function takeLink(text) {
+  const m = /[?&]d=([A-Za-z0-9_-]{20,120})&k=([0-9a-f]{48})/.exec(text || '');
+  if (!m) return false;
+  if (LS.get('stspi-token') !== m[2]) LS.del('stspi-data');
+  LS.set('stspi-d', m[1]); LS.set('stspi-token', m[2]);
+  return true;
+}
+takeLink(location.search);
+const D_ = () => LS.get('stspi-d') || '';
+const API = () => 'https://script.google.com/macros/s/' + D_() + '/exec';
 const T = { tab: 'home', data: null, busy: false, err: '', online: navigator.onLine !== false };
 try { T.data = JSON.parse(LS.get('stspi-data') || 'null'); } catch (e) { T.data = null; }
 
@@ -81,10 +88,15 @@ async function refresh(quiet) {
 
 // ---------------------------------------------------------------- connect this phone
 function connectScreen() {
+  const box = el('input', { id: 'paste', type: 'url', autocomplete: 'off', placeholder: 'Paste your PI app link' });
+  const msg = el('div', { class: 'err', id: 'cmsg', text: T.err || '' });
+  const go = () => { if (takeLink(box.value)) { T.err = ''; T.data = null; draw(); refresh(true); } else msg.textContent = 'That is not your PI app link. Copy the whole link from the Sheet or WhatsApp.'; };
+  const pasteBtn = navigator.clipboard && navigator.clipboard.readText ? el('button', { type: 'button', class: 'btn block ghostw', id: 'fromclip', onclick: async () => { try { box.value = await navigator.clipboard.readText(); go(); } catch (e) { msg.textContent = 'Long-press the box and choose Paste.'; } } }, 'Paste from clipboard') : null;
+  box.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
   return el('div', { class: 'lock' }, [
     el('h1', { text: 'Screen Time Survey' }), el('p', { text: 'PI app: dashboard and survey links' }),
-    T.err ? el('div', { class: 'err', id: 'cmsg', text: T.err }) : null,
-    el('ol', { class: 'jsteps' }, [el('li', { text: 'On a computer, open the survey Sheet.' }), el('li', { text: 'Menu Screen Time Survey > PI: my phone app link.' }), el('li', { text: 'Open that link on this phone. The app opens connected.' })])
+    el('div', { class: 'joinbox' }, [el('label', { for: 'paste', text: 'Your PI app link' }), box, el('button', { type: 'button', class: 'btn primary block', id: 'connect', onclick: go }, 'Connect'), pasteBtn, msg]),
+    el('ol', { class: 'jsteps' }, [el('li', { text: 'In the Sheet: Screen Time Survey > PI: my phone app link.' }), el('li', { text: 'Copy the link (or copy it from your WhatsApp).' }), el('li', { text: 'Paste it here and tap Connect.' })])
   ]);
 }
 
@@ -183,7 +195,7 @@ function confirmOff() {
   const m = document.getElementById('modal');
   m.replaceChildren(el('div', { class: 'sheet stop' }, [el('h3', { text: 'Disconnect this phone?' }), el('p', { text: 'The dashboard is removed from this phone. To connect again you need a new code from the Sheet.' }),
     el('div', { class: 'acts' }, [el('button', { type: 'button', class: 'btn', id: 'keep', onclick: () => { m.hidden = true; } }, 'Cancel'),
-      el('button', { type: 'button', class: 'btn danger', id: 'dooff', onclick: () => { m.hidden = true; LS.del('stspi-token'); LS.del('stspi-data'); T.data = null; T.tab = 'home'; draw(); } }, 'Disconnect')])]));
+      el('button', { type: 'button', class: 'btn danger', id: 'dooff', onclick: () => { m.hidden = true; LS.del('stspi-token'); LS.del('stspi-data'); try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ } T.data = null; T.tab = 'home'; draw(); } }, 'Disconnect')])]));
   m.hidden = false;
 }
 
