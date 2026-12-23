@@ -12,7 +12,7 @@
  */
 
 const CFG = {
-  VERSION: '2.7',
+  VERSION: '2.8',
   SCHEMA_VER: 2,
   MENU: 'Screen Time Survey',
   SYSTEM: 'STS',
@@ -378,7 +378,7 @@ const MENU_ITEMS = [
   ['PI: set the web app address', 'menuWebApp'],
   ['PI: automatic updates on or off', 'menuAuto']
 ];
-const RELEASE_NOTE = 'Version 2.7: printable proforma (Annexure A of the ASRB synopsis, word for word): blank for hard copies, a filled copy for each trainee after sending, and "PI: printable forms for the board (PDF)" makes consent plus proforma for every response in Drive. Version 2.6: the consent screen is Annexure B of the ASRB synopsis word for word, and can be printed (filled in, or blank for hard copies). Version 2.5: "PI: set the web app address": paste the Web app URL from Deploy > Manage deployments once, and every link (survey, pilot, debug, PI app) uses it. Fixes links that showed "Page not found". Version 2.4: the PI app connects by its link alone, no code: "PI: my phone app link" gives a private link; "PI: disconnect all phones" makes it stop working. Version 2.3: PI phone app (dashboard and link sharing). Connect a phone once with a code from "PI: connect my phone"; the app shows counts, flags and the links, never names or mobile numbers. Version 2.2: debug link for testing (works even when the survey is closed; answers go to a separate DEBUG tab, are never counted or exported, and no name or mobile number is kept; the page shows the worked-out scores after each test). Version 2.1: updates now install themselves every hour (switch in the menu); the Dashboard shows the script version. Version 2.0 replaced the dual-practice survey with the screen time study: 1-month screening question, consent with name and mobile number, Sections 1 to 5 of the revised Annexure A, pilot link, factor sums and means, flags for fast and repeat responses, dashboard by department and PGY, SPSS and Excel export.';
+const RELEASE_NOTE = 'Version 2.8: the PI app prints filled forms: each trainee\u2019s consent form and proforma together, one at a time or all at once. Version 2.7: printable proforma (Annexure A of the ASRB synopsis, word for word): blank for hard copies, a filled copy for each trainee after sending, and "PI: printable forms for the board (PDF)" makes consent plus proforma for every response in Drive. Version 2.6: the consent screen is Annexure B of the ASRB synopsis word for word, and can be printed (filled in, or blank for hard copies). Version 2.5: "PI: set the web app address": paste the Web app URL from Deploy > Manage deployments once, and every link (survey, pilot, debug, PI app) uses it. Fixes links that showed "Page not found". Version 2.4: the PI app connects by its link alone, no code: "PI: my phone app link" gives a private link; "PI: disconnect all phones" makes it stop working. Version 2.3: PI phone app (dashboard and link sharing). Connect a phone once with a code from "PI: connect my phone"; the app shows counts, flags and the links, never names or mobile numbers. Version 2.2: debug link for testing (works even when the survey is closed; answers go to a separate DEBUG tab, are never counted or exported, and no name or mobile number is kept; the page shows the worked-out scores after each test). Version 2.1: updates now install themselves every hour (switch in the menu); the Dashboard shows the script version. Version 2.0 replaced the dual-practice survey with the screen time study: 1-month screening question, consent with name and mobile number, Sections 1 to 5 of the revised Annexure A, pilot link, factor sums and means, flags for fast and repeat responses, dashboard by department and PGY, SPSS and Excel export.';
 function exports_() {
   return { VERSION: CFG.VERSION, RELEASE_NOTE: RELEASE_NOTE, SCHEMA_VER: CFG.SCHEMA_VER, MENU: CFG.MENU, MENU_ITEMS: MENU_ITEMS,
     setup: setup, setupQuiet: setupQuiet, doPost: doPost, doGet: doGet, menuRefresh: menuRefresh, menuLink: menuLink, menuExport: menuExport,
@@ -539,6 +539,7 @@ function doPost(e) {
   if (req.op === 'submit') return json_(submit_(req));
   if (req.op === 'screenout') return json_(screenout_(req));
   if (req.op === 'pi') return json_(piSummary_(req));
+  if (req.op === 'forms') return json_(piForms_(req));
   return json_({ ok: false, code: 'bad', error: 'Unknown request.' });
 }
 
@@ -1000,6 +1001,25 @@ function buildForms_() {
     out.push({ a: a, o: { ref: String(r.response_id) + (String(r.pilot) === '1' ? ' (pilot)' : ''), date: dmy_(g.consent_at || r.submitted_at), online: true } });
   });
   return out;
+}
+// PI app: the list of responses, or the filled consent + proforma pages for chosen ones (all when ids is 'all').
+// These pages carry names; only a phone holding the PI app key gets them. Debug answers are never included.
+function piForms_(req) {
+  if (!phoneOk_(req.token)) return { ok: false, code: 'auth', error: 'This link no longer works. In the Sheet use "' + CFG.MENU + ' > PI: my phone app link" and open the new link.' };
+  var all = buildForms_();
+  if (!req.ids) return { ok: true, list: all.map(function (x) { return [String(x.a.response_id), x.o.date, String(x.a.pilot) === '1' ? 1 : 0]; }) };
+  var pick;
+  if (req.ids === 'blank') pick = [{ a: {}, o: {} }];
+  else {
+    var want = req.ids === 'all' ? null : [].concat(req.ids).map(String).slice(0, 500);
+    pick = all.filter(function (x) { return !want || want.indexOf(String(x.a.response_id)) >= 0; });
+    log_('forms printed (PI app)', pick.length + ' response(s)' + (req.pdf ? ', PDF' : ''));
+  }
+  if (!req.pdf) return { ok: true, n: pick.length, html: pick.map(function (x) { return formHtml_(x.a, x.o); }).join('') };
+  // iPhone: Home Screen apps cannot print a page, so the Sheet makes a PDF the phone hands to its share sheet (Print is there).
+  var name = (req.ids === 'blank' ? 'STS blank forms' : pick.length === 1 ? 'STS form ' + pick[0].a.response_id : 'STS forms ' + pick.length) + '.pdf';
+  var pdf = Utilities.newBlob(formsHtml_(pick), 'text/html', 'forms.html').getAs('application/pdf');
+  return { ok: true, n: pick.length, name: name, pdf: Utilities.base64Encode(pdf.getBytes()) };
 }
 function menuForms() {
   if (!piOnly_()) return;

@@ -1,7 +1,7 @@
 // GENERATED from script/DPS_Survey.gs by dev/build.js. Do not edit by hand.
 'use strict';
 const CFG = {
-  VERSION: '2.7',
+  VERSION: '2.8',
   SCHEMA_VER: 2,
   MENU: 'Screen Time Survey',
   SYSTEM: 'STS',

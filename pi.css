@@ -75,7 +75,7 @@ main h2.confh { background: #3b2a6b; color: #fff; }
 .la { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 58px; justify-content: center; background: rgba(255,255,255,.15); border: 0; border-radius: 10px; color: #fff; text-decoration: none; font-size: 12px; font-weight: 700; padding: 6px 2px; }
 .la .ico, .la svg { width: 22px; height: 22px; display: block; }
 /* debug button in Settings: deep indigo, PI only */
-.dbgbtn { display: flex; align-items: center; gap: 12px; background: #3b2a6b; color: #fff; border-radius: var(--r); padding: 14px; text-decoration: none; box-shadow: 0 2px 8px rgba(59,42,107,.35); margin-bottom: 12px; min-height: 64px; }
+.dbgbtn { width: 100%; font: inherit; text-align: left; border: 0; display: flex; align-items: center; gap: 12px; background: #3b2a6b; color: #fff; border-radius: var(--r); padding: 14px; text-decoration: none; box-shadow: 0 2px 8px rgba(59,42,107,.35); margin-bottom: 12px; min-height: 64px; }
 .dbgbtn .ico, .dbgbtn svg { width: 28px; height: 28px; flex: none; display: block; }
 .dbgbtn b { display: block; font-size: 16px; } .dbgbtn small { display: block; font-size: 13px; color: #d8cff0; }
 .dbgbtn.formbtn { background: #fbf1d3; color: #4a3708; box-shadow: 0 1px 2px rgba(20,33,31,.08); border: 1px solid #e6c765; } .dbgbtn.formbtn small { color: #6b5719; }
@@ -161,3 +161,27 @@ main h2.confh { background: #3b2a6b; color: #fff; }
 .bootfail { position: fixed; left: 12px; right: 12px; top: 30%; z-index: 99; background: #ffffff; color: #14211f; border: 2px solid #b3261e; border-radius: 14px; padding: 18px; text-align: center; box-shadow: 0 6px 24px rgba(0,0,0,.3); font: 16px/1.4 system-ui, -apple-system, sans-serif; }
 .bootfail h2 { margin: 0 0 8px; font-size: 18px; color: #b3261e; } .bootfail p { margin: 0 0 14px; }
 .bootfail button { min-height: 48px; width: 100%; border: 0; border-radius: 12px; background: #0e5e5a; color: #ffffff; font-weight: 700; font-size: 16px; }
+
+/* filled forms (Links tab) */
+.fcard .fhead b { display: block; font-size: 17px; } .fcard .fhead { margin-bottom: 10px; }
+.fcard .btn .ico, .fcard .btn svg { width: 20px; height: 20px; display: inline-block; vertical-align: middle; }
+.flist { margin-top: 10px; max-height: 360px; overflow: auto; border-top: 1px solid var(--line); }
+.frow { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-bottom: 1px solid var(--line); } .frow .main { flex: 1; } .frow .main div { font-weight: 700; }
+.btn.small { min-height: 40px; padding: 0 12px; font-size: 14px; }
+#printarea { display: none; }
+.paper { background: #ffffff; color: #000000; padding: 16px; border: 1px solid #d6dedc; border-radius: 6px; font-family: "Times New Roman", Times, serif; font-size: 15px; line-height: 1.45; }
+.paper h2 { text-align: center; font-size: 20px; margin: 0 0 12px; } .paper h3 { font-size: 16px; margin: 14px 0 6px; }
+.paper p { margin: 0 0 6px; } .paper .u { text-decoration: underline; } .paper .ref { font-size: 12px; text-align: right; color: #444444; }
+.paper .opts { margin: 0 0 8px 22px; } .paper .pfoot { margin-top: 14px; font-style: italic; }
+.paper table { border-collapse: collapse; width: 100%; margin: 4px 0 10px; } .paper td, .paper th { border: 1px solid #000000; padding: 3px 5px; vertical-align: top; font-size: 13px; }
+.paper th { text-align: center; } .paper td.c { text-align: center; width: 9%; }
+.paper .keep { break-inside: avoid; page-break-inside: avoid; }
+.paper .pf + .pf { margin-top: 24px; }
+@media print {
+  @page { size: A4; margin: 18mm; }
+  .paper { border: 0; padding: 0; font-size: 11.5pt; } .paper td, .paper th { font-size: 10.5pt; }
+  .paper .pf { break-after: page; page-break-after: always; } .paper .pf:last-child { break-after: auto; page-break-after: auto; } .paper .pf + .pf { margin-top: 0; }
+  body.printing > *:not(#printarea) { display: none !important; }
+  body.printing #printarea { display: block; }
+  html, body { background: #ffffff; color: #000000; }
+}

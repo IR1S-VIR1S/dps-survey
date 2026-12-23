@@ -355,7 +355,21 @@ let phoneNo = 1000000;
     await p.locator('.bn[data-tab="links"]').click();
     ok(await p.locator('.lcard').count() === 2 && await p.locator('#l-debug').count() === 0, 'Links tab: main and pilot only, no debug card');
     ok((await p.locator('#l-pilot .lurl').textContent()).endsWith('&pilot=1'), 'pilot link correct');
-    ok((await p.locator('#blankform').getAttribute('href')) === 'https://ir1s-vir1s.github.io/dps-survey/?form=1', 'Links tab has the blank consent form for hard copies');
+    // filled forms: list, one form, all forms (Android and computers print the page)
+    await p.waitForSelector('#forms .frow');
+    const nResp = rows('RESPONSES').length;
+    ok(await p.locator('#forms .frow').count() === nResp && /Print all/.test(await p.locator('#printall').textContent()), 'Links tab lists every response with Print, and Print all');
+    await p.evaluate(() => { window.print = () => { window.__printed = (window.__printed || 0) + 1; window.__paper = document.getElementById('printarea').innerText; }; });
+    const firstId = await p.locator('#forms .frow button').first().getAttribute('data-id');
+    await p.locator('#forms .frow button').first().click(); await p.waitForFunction(() => window.__printed === 1);
+    const one = await p.evaluate(() => window.__paper);
+    const reg1 = rows('REGISTER').filter((g) => g.response_id === firstId)[0];
+    ok(one.includes(firstId) && /Participant Consent Form/.test(one) && /Proforma for Data Collection/.test(one) && (!reg1.p_name || one.includes(reg1.p_name)) && (one.match(/\u2713/g) || []).length === 21, 'Print on one row: that trainee\u2019s consent and filled proforma together');
+    await p.locator('#printall').click(); await p.waitForFunction(() => window.__printed === 2);
+    const allp = await p.evaluate(() => window.__paper);
+    ok((allp.match(/Proforma for Data Collection/g) || []).length === nResp && (allp.match(/Participant Consent Form/g) || []).length === nResp, 'Print all: every response, consent then proforma');
+    await p.locator('#blankform').click(); await p.waitForFunction(() => window.__printed === 3);
+    ok(/Proforma for Data Collection/.test(await p.evaluate(() => window.__paper)) && !/STS-0/.test(await p.evaluate(() => window.__paper)), 'Blank forms button prints empty consent and proforma');
     ok(decodeURIComponent(await p.locator('#l-main [data-a="wa"]').getAttribute('href')).includes('?d=' + DEP), 'WhatsApp button carries the invitation and the main link');
     await p.locator('#l-main [data-a="copy"]').click();
     const GH = 'https://ir1s-vir1s.github.io/dps-survey/?d=' + DEP;
@@ -406,6 +420,21 @@ let phoneNo = 1000000;
     await ph2.p.locator('#sync').click(); await ph2.p.waitForSelector('.hero');
     ok(true, 'after fixing, tapping update connects');
     await ph2.c.close();
+  }
+  {
+    // iPhone Home Screen app: no page printing, so a PDF comes from the Sheet and goes to the share sheet
+    const { c, p } = await newPhone('piios', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' });
+    await p.addInitScript(() => { navigator.canShare = () => true; navigator.share = async (d) => { window.__shared = d.files.map((f) => f.name + '|' + f.type + '|' + f.size).join(); }; });
+    S.ui.alerts.length = 0; G('menuPhone()'); const l = URL0 + 'pi.html?' + (/pi\.html\?(\S+)/.exec(S.ui.alerts.pop().msg) || [])[1];
+    await p.goto(l); await p.waitForSelector('.hero');
+    await p.locator('.bn[data-tab="links"]').click(); await p.waitForSelector('#forms .frow');
+    const id = await p.locator('#forms .frow button').first().getAttribute('data-id');
+    await p.locator('#forms .frow button').first().click(); await p.waitForSelector('#pdfshare');
+    await shot(p, '36-pi-pdf-ready');
+    await p.locator('#pdfshare').click(); await p.waitForFunction(() => !!window.__shared);
+    const sh = await p.evaluate(() => window.__shared);
+    ok(sh.startsWith('STS form ' + id + '.pdf|application/pdf|') && Number(sh.split('|')[2]) > 1000, 'iPhone: Print makes a PDF and opens the share sheet (Print, Files, WhatsApp)');
+    await c.close();
   }
   {
     const { c, p } = await newPhone('pidark', { colorScheme: 'dark' });

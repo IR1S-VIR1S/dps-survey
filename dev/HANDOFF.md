@@ -1,5 +1,11 @@
 # HANDOFF: PG survey repository
 
+## 23 Dec 2026: version 2.8 (script), page build f873522696d2: filled forms in the PI app
+- Links tab: "Filled forms" lists every response (number, date, pilot) with Print, plus Print all; "Blank forms for hard copies" prints empty consent + proforma. Each print is the trainee's consent (name, ticks, date) followed by the filled proforma, from formHtml_ via op forms (PI key required; pages are fetched only when printing and cleared after).
+- PI reported that the earlier print buttons did nothing: iPhone Home Screen apps cannot print a page. On iPhone/iPad the Sheet now returns a PDF (Utilities HTML-to-PDF, base64) and a second tap opens the share sheet (Print, Save to Files, WhatsApp). Other phones and computers print the page.
+- This brings names to the PI app (filled consent pages only). Anyone with the PI app link can print them; "PI: disconnect all phones" if the link ever leaks.
+- Not checked: Google's HTML-to-PDF output on a real iPhone. run.js 214/214, e2e 165/165.
+
 ## 23 Dec 2026: page build e91aaffdd187 (app only): start-up guard
 - PI reported the app stuck on its loading screen for 6 minutes after sharing a link (a survey entry still arrived). Cause not reproduced here; likely a broken or hung download of a script, or an old saved copy during an update.
 - boot.js on both pages: if a script fails while starting, or "Loading..." is still showing after 10 s, it shows "The app did not start" with Reload the app (unregisters the service worker, clears sts- caches, reloads; local storage kept).

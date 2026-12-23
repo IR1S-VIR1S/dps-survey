@@ -182,6 +182,20 @@ S.props.SCHEMA_VER = '1'; eq(call({ op: 'hello' }).code, 'setup', 'a workbook no
   S.user = 'other@x.org'; S.ui.alerts.length = 0; G('menuClearDebug()'); ok(/Not allowed/.test(S.ui.alerts.pop().title) && rows('DEBUG').length === 1, 'only the PI can clear debug answers'); S.user = PI;
 }
 
+// ================================================================ 3e. PI app filled forms (checked inside 3c once the key exists)
+function piFormsChecks(key) {
+  eq(call({ op: 'forms', token: 'f'.repeat(48) }).code, 'auth', 'filled forms refused without the PI key');
+  const li = call({ op: 'forms', token: key });
+  ok(li.ok && li.list.length === rows('RESPONSES').length && li.list.every((x) => /^STS-\d{4}$/.test(x[0]) && /^\d\d-\d\d-\d{4}$/.test(x[1])), 'forms list: response number and date for each');
+  const one = call({ op: 'forms', token: key, ids: [li.list[0][0]] });
+  const reg = rows('REGISTER').filter((g) => g.response_id === li.list[0][0])[0];
+  ok(one.ok && one.n === 1 && one.html.includes('Proforma for Data Collection') && (!reg.p_name || one.html.includes(String(reg.p_name).replace(/&/g, '&amp;'))), 'one response: consent with name and filled proforma');
+  eq(call({ op: 'forms', token: key, ids: 'all' }).n, rows('RESPONSES').length, 'all responses');
+  const pdf = call({ op: 'forms', token: key, ids: [li.list[0][0]], pdf: 1 });
+  ok(pdf.ok && pdf.name === 'STS form ' + li.list[0][0] + '.pdf' && Buffer.from(pdf.pdf, 'base64').length > 1000, 'PDF for the iPhone share sheet');
+  const bl = call({ op: 'forms', token: key, ids: 'blank' });
+  ok(bl.n === 1 && !/STS-\d/.test(bl.html) && /Participant Consent Form/.test(bl.html), 'blank forms');
+}
 // ================================================================ 3c. PI phone app: private link, then the dashboard summary
 {
   S.webAppUrl = null; S.ui.alerts.length = 0; G('menuPhone()'); ok(/Not deployed/.test(S.ui.alerts.pop().title), 'app link needs a deployed web app');
@@ -204,6 +218,7 @@ S.props.SCHEMA_VER = '1'; eq(call({ op: 'hello' }).code, 'setup', 'a workbook no
   ok(sm.links.main.endsWith('?d=AKfycbTEST_deployment_id_123456') && sm.links.pilot.endsWith('&pilot=1') && sm.links.debug.endsWith('&debug=1'), 'summary carries the three links');
   ok(sm.flags.length > 0 && sm.flags.every((f) => /^STS-/.test(f[0])), 'summary lists flags by response number');
   ok(!/Ayesha|Hira|Bilal|3001234567|0300/.test(JSON.stringify(sm)), 'summary never holds names or mobile numbers');
+  piFormsChecks(key);
   S.user = 'other@x.org'; S.ui.alerts.length = 0; G('menuPhone()'); ok(/Not allowed/.test(S.ui.alerts.pop().title), 'only the PI gets the app link');
   G('menuPhoneOff()'); ok(/Not allowed/.test(S.ui.alerts.pop().title), 'only the PI can disconnect phones'); S.user = PI;
   S.ui.alerts.length = 0; S.ui.okcancel = ['cancel']; G('menuPhoneOff()'); ok(call({ op: 'pi', token: key }).ok, 'Cancel keeps the link working');

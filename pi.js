@@ -2,7 +2,7 @@
 // The workbook sends counts, flags and links only (never names or mobile numbers). The last copy is kept on the
 // phone so the dashboard opens with no signal; it says when it was last updated.
 'use strict';
-const BUILD_ID = 'e91aaffdd187';
+const BUILD_ID = 'f873522696d2';
 const LS = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } },
@@ -81,7 +81,7 @@ async function refresh(quiet) {
   T.busy = true; T.err = ''; draw();
   try {
     const r = await post({ op: 'pi', token: LS.get('stspi-token') });
-    if (r && r.ok) { T.data = r; LS.set('stspi-data', JSON.stringify(r)); T.online = true; if (!quiet) toast('Updated'); }
+    if (r && r.ok) { T.data = r; T.forms = null; LS.set('stspi-data', JSON.stringify(r)); T.online = true; if (!quiet) toast('Updated'); }
     else if (r && r.code === 'auth') { LS.del('stspi-token'); LS.del('stspi-data'); T.data = null; T.err = r.error; }
     else if (r && r.code === 'setup') T.err = 'The workbook is being updated. Try again in a minute.';
     else T.err = (r && r.error) || 'Could not update.';
@@ -174,15 +174,68 @@ function linkCard(kind, title, sub, url, cls) {
       kind === 'debug' ? null : el('a', { class: 'la', 'data-a': 'poster', href: url + '&poster=1', target: '_blank', rel: 'noopener' }, [icon('print'), el('span', { text: 'Poster' })])
     ])]);
 }
+// ---------------------------------------------------------------- filled forms: consent + proforma as each trainee filled them
+// The list comes from the Sheet when the Links tab opens; the pages (with names) are fetched only when printing and
+// are not kept on the phone afterwards.
+function formsBlock(d) {
+  const box = el('div', { class: 'card fcard', id: 'forms' }, [el('div', { class: 'fhead' }, [el('b', { text: 'Filled forms' }),
+    el('span', { class: 'muted small', text: 'Consent form and proforma together, as filled in by each trainee' })])]);
+  const list = T.forms;
+  if (!list) { box.append(el('p', { class: 'muted small', text: 'Loading the list...' })); if (!T.formsBusy) loadForms(); return box; }
+  if (!list.length) { box.append(el('p', { class: 'muted small', text: 'No responses yet.' })); return box; }
+  box.append(el('button', { type: 'button', class: 'btn primary block', id: 'printall', onclick: () => printForms('all', list.length) }, [icon('print'), el('span', { text: ' Print all ' + list.length + ' (' + (list.length * 5) + ' pages approx.)' })]));
+  const rows = list.slice().reverse().map(([id, date, pilot]) => el('div', { class: 'frow' }, [
+    el('div', { class: 'main' }, [el('div', { text: id }), el('span', { class: 'sub', text: date + (pilot ? ' | pilot' : '') })]),
+    el('button', { type: 'button', class: 'btn small', 'data-id': id, onclick: () => printForms([id], 1) }, [icon('print'), el('span', { text: ' Print' })])]));
+  box.append(el('div', { class: 'flist' }, rows));
+  return box;
+}
+async function loadForms() {
+  T.formsBusy = true;
+  try { const r = await post({ op: 'forms', token: LS.get('stspi-token') }, 30000); T.forms = r && r.ok ? r.list : []; if (r && !r.ok) toast(r.error || 'Could not load the list'); }
+  catch (e) { T.forms = null; toast('No signal: could not load the forms list'); }
+  T.formsBusy = false; if (T.tab === 'links') draw();
+}
+// Printing: on iPhone and iPad (where a Home Screen app cannot print a page) the Sheet sends a PDF, and a second tap
+// opens the share sheet, which has Print, Save to Files and WhatsApp. Elsewhere the page prints straight away.
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+async function printForms(ids, n) {
+  toast(n > 1 ? 'Preparing ' + n + ' forms...' : 'Preparing...');
+  let r = null;
+  try { r = await post({ op: 'forms', token: LS.get('stspi-token'), ids, pdf: IOS ? 1 : 0 }, 180000); } catch (e) { r = null; }
+  if (!r || !r.ok) { toast((r && r.error) || 'No signal: could not get the forms'); return; }
+  if (r.pdf) { pdfReady(r.pdf, r.name || 'STS forms.pdf'); return; }
+  let area = document.getElementById('printarea');
+  if (!area) { area = el('div', { id: 'printarea' }); document.body.append(area); }
+  const paper = el('div', { class: 'paper' }); paper.innerHTML = r.html; area.replaceChildren(paper);
+  document.body.classList.add('printing');
+  const done = () => { document.body.classList.remove('printing'); area.replaceChildren(); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  setTimeout(() => window.print(), 80);
+}
+function pdfReady(b64, name) {
+  const t = document.querySelector('.toast'); if (t) t.remove();
+  const bin = atob(b64), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const file = new File([bytes], name, { type: 'application/pdf' });
+  const m = document.getElementById('modal');
+  const close = () => { m.hidden = true; m.replaceChildren(); };
+  const share = async () => {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: name }); close(); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    const url = URL.createObjectURL(file); const a = el('a', { href: url, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); close();
+  };
+  m.replaceChildren(el('div', { class: 'sheet center' }, [el('h3', { text: 'PDF ready' }), el('p', { class: 'muted', text: name + '. Tap below, then choose Print (or Save to Files, or WhatsApp).' }),
+    el('div', { class: 'acts' }, [el('button', { type: 'button', class: 'btn', id: 'pdfclose', onclick: close }, 'Close'), el('button', { type: 'button', class: 'btn primary', id: 'pdfshare', onclick: share }, 'Print or share')])]));
+  m.hidden = false;
+}
 function linksScreen(d) {
   const L = d.links || {};
   return [el('h2', { text: 'Survey links' }),
     linkCard('main', 'Main survey', 'For PGs. Counts towards ' + d.target + '.', L.main, 'main'),
     linkCard('pilot', 'Pilot', 'Marked pilot; also counts towards ' + d.target + '.', L.pilot, 'pilot'),
-    L.main ? el('a', { class: 'dbgbtn formbtn', id: 'blankform', href: L.main.split('?')[0] + '?form=1', target: '_blank', rel: 'noopener' }, [icon('print'),
-      el('span', {}, [el('b', { text: 'Consent form for hard copies' }), el('small', { text: 'Annexure B, blank, ready to print.' })])]) : null,
-    L.main ? el('a', { class: 'dbgbtn formbtn', id: 'blankproforma', href: L.main.split('?')[0] + '?proforma=1', target: '_blank', rel: 'noopener' }, [icon('print'),
-      el('span', {}, [el('b', { text: 'Survey proforma for hard copies' }), el('small', { text: 'Annexure A, blank. Filled forms for the board: Sheet menu "PI: printable forms for the board".' })])]) : null,
+    formsBlock(d),
+    L.main ? el('button', { type: 'button', class: 'dbgbtn formbtn', id: 'blankform', onclick: () => printForms('blank', 1) }, [icon('print'),
+      el('span', {}, [el('b', { text: 'Blank forms for hard copies' }), el('small', { text: 'Consent form and proforma, empty, for trainees who fill them on paper.' })])]) : null,
     d.live ? null : el('div', { class: 'card alert', text: 'The survey is closed: the main and pilot links say so until you open it in the Sheet.' })];
 }
 function settingsScreen(d) {
