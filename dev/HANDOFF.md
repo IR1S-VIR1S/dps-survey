@@ -1,5 +1,7 @@
 # HANDOFF: PG survey repository
 
+## 23 Dec 2026: version 2.6 (script), page build 134f1bbc7503: consent screen is Annexure B of Synopsis_Irfan_ASRB.docx word for word (FORM_B in the shared slice; tick labels "You have read..."; Institution "University Of Health Sciences" as printed there). Print or save: filled copy on the consent and thank-you screens, blank copy at ?form=1 (also a button in the PI app Links tab). A4, statement and signatures kept on one page. e2e checks every line against the docx text.
+
 ## 23 Dec 2026: page build c2c6365e78e7 (app only): iPhone Home Screen copy opened empty (separate storage; the key had been stripped from the address and the manifest start_url pointed at bare pi.html). Now the key stays in the address, pi.webmanifest has no start_url (iOS uses the added address), and the start screen has a paste-your-link box plus Paste from clipboard. e2e 134/134. Not checked on a real iPhone.
 
 ## 23 Dec 2026: page build 36cbb36f28ad (app only): debug link moved from the Links tab to a Settings button "Open debug survey" (indigo, PI only). e2e 131/131.

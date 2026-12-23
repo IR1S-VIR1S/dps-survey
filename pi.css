@@ -78,6 +78,7 @@ main h2.confh { background: #3b2a6b; color: #fff; }
 .dbgbtn { display: flex; align-items: center; gap: 12px; background: #3b2a6b; color: #fff; border-radius: var(--r); padding: 14px; text-decoration: none; box-shadow: 0 2px 8px rgba(59,42,107,.35); margin-bottom: 12px; min-height: 64px; }
 .dbgbtn .ico, .dbgbtn svg { width: 28px; height: 28px; flex: none; display: block; }
 .dbgbtn b { display: block; font-size: 16px; } .dbgbtn small { display: block; font-size: 13px; color: #d8cff0; }
+.dbgbtn.formbtn { background: #fbf1d3; color: #4a3708; box-shadow: 0 1px 2px rgba(20,33,31,.08); border: 1px solid #e6c765; } .dbgbtn.formbtn small { color: #6b5719; }
 /* buttons, modal, toast */
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); padding: 0 18px; font-weight: 700; color: var(--ink); }
 .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; } .btn.danger { background: var(--bad); border-color: var(--bad); color: #fff; }

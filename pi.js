@@ -2,7 +2,7 @@
 // The workbook sends counts, flags and links only (never names or mobile numbers). The last copy is kept on the
 // phone so the dashboard opens with no signal; it says when it was last updated.
 'use strict';
-const BUILD_ID = 'c2c6365e78e7';
+const BUILD_ID = '134f1bbc7503';
 const LS = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } },
@@ -176,6 +176,8 @@ function linksScreen(d) {
   return [el('h2', { text: 'Survey links' }),
     linkCard('main', 'Main survey', 'For PGs. Counts towards ' + d.target + '.', L.main, 'main'),
     linkCard('pilot', 'Pilot', 'Marked pilot; also counts towards ' + d.target + '.', L.pilot, 'pilot'),
+    L.main ? el('a', { class: 'dbgbtn formbtn', id: 'blankform', href: L.main.split('?')[0] + '?form=1', target: '_blank', rel: 'noopener' }, [icon('print'),
+      el('span', {}, [el('b', { text: 'Consent form for hard copies' }), el('small', { text: 'Annexure B, blank, ready to print. Each PG can also print a filled copy from the survey.' })])]) : null,
     d.live ? null : el('div', { class: 'card alert', text: 'The survey is closed: the main and pilot links say so until you open it in the Sheet.' })];
 }
 function settingsScreen(d) {

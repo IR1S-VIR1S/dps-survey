@@ -176,6 +176,8 @@ function linksScreen(d) {
   return [el('h2', { text: 'Survey links' }),
     linkCard('main', 'Main survey', 'For PGs. Counts towards ' + d.target + '.', L.main, 'main'),
     linkCard('pilot', 'Pilot', 'Marked pilot; also counts towards ' + d.target + '.', L.pilot, 'pilot'),
+    L.main ? el('a', { class: 'dbgbtn formbtn', id: 'blankform', href: L.main.split('?')[0] + '?form=1', target: '_blank', rel: 'noopener' }, [icon('print'),
+      el('span', {}, [el('b', { text: 'Consent form for hard copies' }), el('small', { text: 'Annexure B, blank, ready to print. Each PG can also print a filled copy from the survey.' })])]) : null,
     d.live ? null : el('div', { class: 'card alert', text: 'The survey is closed: the main and pilot links say so until you open it in the Sheet.' })];
 }
 function settingsScreen(d) {

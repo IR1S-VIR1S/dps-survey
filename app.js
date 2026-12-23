@@ -2,7 +2,7 @@
 // DPS_Survey.gs, so this page and the workbook can never disagree. A link with &pilot=1 marks answers as pilot; &debug=1 sends test answers to the DEBUG tab only. Answers stay on this phone only until they are
 // sent; nothing is kept after a successful send except a mark that this phone has answered.
 'use strict';
-const BUILD_ID = 'c2c6365e78e7';
+const BUILD_ID = '134f1bbc7503';
 
 // ---------------------------------------------------------------- storage (every key starts with sts-; dps- keys of the old survey are ignored)
 const LS = {
@@ -120,23 +120,55 @@ function field(f) {
 }
 
 // ---------------------------------------------------------------- screens
-function consentIntro() {
-  const names = !!T.cfg.names;
-  return el('div', { class: 'card info' }, [
-    el('h2', { text: CFG.TITLE }),
-    el('p', { class: 'muted', text: 'A cross-sectional study at ' + CFG.INSTITUTION + '. Principal investigator: ' + CFG.PI_NAME + ' (' + CFG.CONTACT + ').' }),
-    el('p', { text: 'You are invited to take part in a study on how much time postgraduate trainees spend on screens, for academic and non-academic purposes, and how this relates to their clinical learning, supervision and training satisfaction.' }),
-    el('p', { text: 'Taking part means filling in this survey. It takes about ' + CFG.MINUTES + ' minutes.' }),
-    el('p', { text: names ? 'Your answers are kept strictly confidential. Your name and mobile number are kept in a separate, locked register, used only to make sure each trainee answers once, and are never shown with your answers or in any report or publication.'
-      : 'Your answers are kept strictly confidential. This survey does not ask your name, and nothing you enter is shown in any report or publication in a way that identifies you.' }),
-    el('p', { text: 'There are no significant risks. Taking part is entirely voluntary: you may leave any question or stop at any stage without consequences.' })
-  ]);
+// ---------------------------------------------------------------- Annexure B: on screen and printable
+const todayDMY = () => { const d = new Date(); return ('0' + d.getDate()).slice(-2) + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + d.getFullYear(); };
+function formTop() {
+  return [el('div', { class: 'formhead' }, FORM_B.head.map(([k, v]) => el('p', {}, [el('b', { text: k + ': ' }), v]))),
+    el('p', { text: FORM_B.greeting }), el('p', { text: FORM_B.opening })]
+    .concat([].concat(...FORM_B.sections.map(([h, ps]) => [el('h3', { class: 'fh', text: h })].concat(ps.map((t) => el('p', { text: t }))))));
+}
+// The whole form as a paper page: ticks and name filled in when given, signature lines left for a pen.
+function formPaper(v) {
+  v = v || {};
+  const line = '_________________________';
+  return el('div', { class: 'paper' }, [el('h2', { class: 'ptitle', text: FORM_B.title })].concat(formTop(), [el('div', { class: 'keep' }, [
+    el('h3', { class: 'fh', text: FORM_B.statementTitle }), el('p', { text: FORM_B.statementLead }),
+    el('div', { class: 'pticks' }, CONSENT.map(([k, t]) => el('div', { text: (String(v[k]) === '1' ? '\u2611 ' : '\u2610 ') + t }))),
+    el('div', { class: 'psign' }, [
+      el('p', {}, [FORM_B.nameLabel + ' ', el('span', { class: v.p_name ? 'filled' : '', text: v.p_name || line })]),
+      el('p', { text: 'Signature: ' + line }),
+      el('p', {}, ['Date: ', el('span', { class: v.date ? 'filled' : '', text: v.date || line })])]),
+    el('div', { class: 'psign' }, [el('p', { text: FORM_B.researcherLabel + ' ' + FORM_B.researcher }), el('p', { text: 'Signature: ' + line }), el('p', { text: 'Date: ' + line })])
+  ])]));
+}
+function printForm(v) {
+  let area = document.getElementById('printarea');
+  if (!area) { area = el('div', { id: 'printarea' }); document.body.append(area); }
+  area.replaceChildren(formPaper(v));
+  document.body.classList.add('printing');
+  const done = () => { document.body.classList.remove('printing'); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  setTimeout(() => window.print(), 50);
+}
+const consentValues = () => Object.assign({ date: todayDMY() }, ...CONSENT.map(([k]) => ({ [k]: T.a[k] })), { p_name: T.a.p_name || '' });
+function consentScreen() {
+  const kids = [el('h1', { text: FORM_B.title }), el('div', { class: 'card info' }, formTop()), el('h3', { class: 'sub', text: FORM_B.statementTitle }), el('p', { class: 'lead', text: FORM_B.statementLead })];
+  const byKey = (k) => FIELDS.filter((f) => f.key === k && shown_(f, T.a, ctx()))[0];
+  CONSENT.forEach(([k]) => kids.push(field(byKey(k))));
+  if (byKey('p_name')) kids.push(field(byKey('p_name')));
+  kids.push(el('div', { class: 'card signbox' }, [
+    el('p', {}, [el('b', { text: 'Signature: ' }), 'given by ticking the boxes above and sending this form.']),
+    el('p', {}, [el('b', { text: 'Date: ' }), todayDMY()]),
+    el('p', {}, [el('b', { text: FORM_B.researcherLabel + ' ' }), FORM_B.researcher])]));
+  if (byKey('p_phone')) kids.push(field(byKey('p_phone')));
+  kids.push(el('button', { type: 'button', class: 'btn ghost block printbtn', id: 'printform', onclick: () => printForm(consentValues()) }, 'Print or save this form'));
+  return kids;
 }
 function sectionScreen(sec) {
+  if (sec === 'consent') return consentScreen();
   const s = SECTIONS.filter((x) => x.id === sec)[0];
   const kids = [el('h1', { text: s.title })];
   if (sec === 'screen') kids.push(el('p', { class: 'muted', text: 'For postgraduate trainees (PGY-1 to PGY-5) of the clinical departments of ' + CFG.INSTITUTION + '.' }));
-  if (sec === 'consent') kids.push(consentIntro(), el('h3', { class: 'sub', text: 'Consent' }));
   if (sec === 's4') kids.push(el('p', { class: 'muted', text: 'Screen time includes smartphone, tablet, computer and TV.' }));
   if (s.stem) kids.push(el('div', { class: 'stem' }, [el('b', { text: s.stem }), el('div', { class: 'muted', text: s.note })]));
   FIELDS.filter((f) => f.sec === sec && shown_(f, T.a, ctx())).forEach((f) => kids.push(field(f)));
@@ -176,7 +208,10 @@ function render() {
   } else if (T.screen === 'debugdone') {
     kids = debugDone();
     foot = el('div', { class: 'foot' }, [el('button', { type: 'button', class: 'btn primary', id: 'again', onclick: restart }, 'Start a new test')]);
-  } else if (T.screen === 'done') kids = msgScreen('Thank you', ['Your response has been received. You may close this page.'], 'good');
+  } else if (T.screen === 'done') {
+    kids = msgScreen('Thank you', ['Your response has been received. You may close this page.'], 'good');
+    if (T.signed) kids.push(el('button', { type: 'button', class: 'btn ghost block printbtn', id: 'printsigned', onclick: () => printForm(T.signed) }, 'Print or save my consent form'));
+  }
   else if (T.screen === 'already') kids = msgScreen('Already answered', ['This phone has already sent a response to this survey. Thank you.'], 'good');
   else if (T.screen === 'queued') {
     kids = msgScreen('Saved on this phone', ['There is no signal right now. Your answers are saved on this phone and will be sent automatically when it is online.', 'Keep this page open, or open it again later from the same link.'], 'warn');
@@ -229,6 +264,7 @@ async function send() {
   T.busy = false;
   if (!r || (!r.ok && (r.code === 'busy' || r.code === 'setup'))) { T.screen = 'queued'; render(); return; }
   if (r.ok && r.debug) { LS.del(K('out')); LS.del(K('draft')); T.result = { id: r.id, derived: r.derived || {}, a: item.a }; T.screen = 'debugdone'; render(); window.scrollTo(0, 0); return; }
+  if (r.ok && !r.debug) T.signed = Object.assign(consentValues(), item.a.p_name ? { p_name: item.a.p_name } : {});
   if (r.ok) { LS.set(K('done'), '1'); LS.del(K('out')); LS.del(K('draft')); T.screen = 'done'; render(); return; }
   if (r.code === 'already') { LS.set(K('done'), '1'); LS.del(K('out')); LS.del(K('draft')); T.screen = 'already'; render(); return; }
   if (r.code === 'closed') { T.cfg.live = false; T.screen = 'closed'; render(); return; }
@@ -294,6 +330,12 @@ function debugDone() {
 }
 function restart() { LS.del(K('draft')); LS.del(K('out')); T.a = {}; T.step = 0; T.started = null; T.errors = {}; T.result = null; T.msg = ''; T.screen = 'form'; render(); window.scrollTo(0, 0); }
 
+// ---------------------------------------------------------------- blank consent form for hard copies (?form=1)
+function blankForm() {
+  document.body.classList.add('formpage');
+  main().replaceChildren(el('div', { class: 'noprint formbar' }, [el('button', { type: 'button', class: 'btn primary', id: 'printblank', onclick: () => window.print() }, 'Print')]), formPaper({}));
+}
+
 // ---------------------------------------------------------------- printable QR poster (?poster=1)
 function poster() {
   document.body.classList.add('posterpage');
@@ -312,7 +354,8 @@ function poster() {
 
 // ---------------------------------------------------------------- start
 async function start() {
-  if (!D) { T.screen = 'nolink'; render(); return; }
+  if (!D && !QS.get('form')) { T.screen = 'nolink'; render(); return; }
+  if (QS.get('form')) { blankForm(); return; }
   if (QS.get('poster')) { poster(); return; }
   if (!DEBUG && LS.get(K('done'))) { T.screen = 'already'; render(); return; }
   if (!DEBUG && LS.get(K('screened'))) { T.screen = 'screened'; render(); retryOut(); return; }

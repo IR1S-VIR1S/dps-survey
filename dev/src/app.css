@@ -74,7 +74,27 @@ p { margin: 0 0 10px; }
 .poster h2 { font-weight: 500; }
 .poster .qr { width: 300px; height: 300px; image-rendering: pixelated; margin: 16px auto; display: block; background: #ffffff; }
 .poster .big { font-size: 22px; font-weight: 700; }
+/* Annexure B */
+.formhead p { margin: 0 0 4px; }
+h3.fh { font-size: 16px; margin: 14px 0 6px; }
+.lead { margin: 0 4px 10px; font-weight: 600; }
+.signbox p { margin: 0 0 6px; }
+.printbtn { width: 100%; margin: 4px 0 12px; }
+#printarea { display: none; }
+.formpage header, .formpage .testbar { display: none; }
+.formbar { text-align: right; margin-bottom: 10px; }
+.paper { background: #ffffff; color: #000000; padding: 16px; border: 1px solid var(--line); border-radius: 6px; font-family: "Times New Roman", Times, serif; font-size: 15px; line-height: 1.45; }
+.paper .ptitle { text-align: center; font-size: 20px; margin: 0 0 12px; }
+.paper p { margin: 0 0 6px; }
+.paper .pticks div { margin: 3px 0; }
+.paper .psign { margin-top: 16px; }
+.paper .filled { text-decoration: underline; }
+.paper .keep { break-inside: avoid; page-break-inside: avoid; }
 @media print {
+  @page { size: A4; margin: 18mm; }
+  .paper { border: 0; padding: 0; font-size: 12pt; }
+  body.printing > *:not(#printarea) { display: none !important; }
+  body.printing #printarea { display: block; }
   .noprint { display: none; }
   html, body { background: #ffffff; color: #000000; }
   .poster .muted { color: #333333; }

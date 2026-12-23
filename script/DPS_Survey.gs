@@ -12,7 +12,7 @@
  */
 
 const CFG = {
-  VERSION: '2.5',
+  VERSION: '2.6',
   SCHEMA_VER: 2,
   MENU: 'Screen Time Survey',
   SYSTEM: 'STS',
@@ -71,7 +71,7 @@ const WEEKLY = [[0, 'None'], [1, 'Less than 1 hour a week'], [2, '1 to 3 hours a
 
 const SECTIONS = [
   { id: 'screen', title: 'Before you start' },
-  { id: 'consent', title: 'Information and consent' },
+  { id: 'consent', title: 'Participant Consent Form' },
   { id: 's1', title: 'Section 1: Demographic information' },
   { id: 's2', title: 'Section 2: Clinical learning and supervision', stem: STEM, note: '1 = Never, 5 = Very often' },
   { id: 's3', title: 'Section 3: Training satisfaction', stem: STEM, note: '1 = Never, 5 = Very often' },
@@ -79,20 +79,44 @@ const SECTIONS = [
   { id: 's5', title: 'Section 5: Non-screen academic and recreational time' }
 ];
 
-// Consent statements, as Annexure B section 6.
+// Annexure B of the ASRB synopsis (Synopsis_Irfan_ASRB.docx), word for word, including its spelling and punctuation.
+// The survey page shows it on screen and prints it (filled in, or blank for hard copies).
+const FORM_B = {
+  title: 'Participant Consent Form',
+  head: [
+    ['Research Title', 'Academic and Non-Academic Total Screen Time of Postgraduate Trainees and Its Impact on Their Clinical Training Quality at a Tertiary Care Hospital in Punjab, Pakistan'],
+    ['Principal Investigator', 'Muhammad Irfan Alam'],
+    ['Institution', 'University Of Health Sciences'],
+    ['Contact', 'Dr.Irfan@gmail.com']
+  ],
+  greeting: 'Dear Participant,',
+  opening: 'You are invited to participate in a research study conducted by Muhammad Irfan Alam. The purpose of this study is to assess academic, non-academic and total screen time and its correlation with clinical learning, supervision and training satisfaction among PG trainees at a tertiary care hospital in Punjab. Your participation is voluntary, and you may withdraw at any time without consequences.',
+  sections: [
+    ['1. Purpose of the Study', ['This research aims to determine the correlation of academic, non-academic and total screen time with clinical learning, supervision and training satisfaction.']],
+    ['2. What Participation Involves', ['You will be asked to fill in survey form.', 'The estimated time required for participation is 10 minutes.']],
+    ['3. Confidentiality & Anonymity', ['All responses will be kept strictly confidential.', 'Your name and personal information will not be disclosed in any reports or publications.', 'Data will be securely stored and only used for research purposes.']],
+    ['4. Risks and Benefits', ['There are no significant risks associated with participation in this study.', 'The findings will describe screen time among PG trainees and its correlation with clinical learning, supervision and training satisfaction. These results aim to inform context-specific policy reforms, balancing PGs\u2019 digital needs with educational quality']],
+    ['5. Voluntary Participation', ['Your participation is entirely voluntary.', 'You may refuse to answer any question or withdraw at any stage without any consequences.']]
+  ],
+  statementTitle: '6. Consent Statement',
+  statementLead: 'By signing this form, you confirm that:',
+  nameLabel: 'Participant\u2019s Name:',
+  researcherLabel: 'Researcher\u2019s Name:',
+  researcher: 'Muhammad Irfan Alam'
+};
+// Consent statements: Annexure B section 6, word for word.
 const CONSENT = [
-  ['con_read', 'I have read and understood the information provided.'],
-  ['con_agree', 'I voluntarily agree to participate in this study.'],
-  ['con_withdraw', 'I understand that I can withdraw at any time without consequences.'],
-  ['con_publish', 'I give permission for my anonymised data to be used in research publications.']
+  ['con_read', 'You have read and understood the information provided.'],
+  ['con_agree', 'You voluntarily agree to participate in this study.'],
+  ['con_withdraw', 'You understand that you can withdraw at any time without consequences.'],
+  ['con_publish', 'You give permission for your anonymized data to be used in research publications.']
 ];
 
 const FIELDS = [].concat(
   [{ key: 'elig_month', sec: 'screen', label: 'Have you been in your current training post for at least 1 month?', type: 'one', codes: [[1, 'Yes'], [0, 'No']] }],
   CONSENT.map(function (c) { return { key: c[0], sec: 'consent', label: c[1], type: 'tick', store: 'register' }; }),
-  [{ key: 'p_name', sec: 'consent', label: 'Your name', type: 'name', store: 'register', show: function (a, ctx) { return !!(ctx && ctx.names); },
-    hint: 'Kept in a separate, locked register. It never appears with your answers.' },
-   { key: 'p_phone', sec: 'consent', label: 'Your mobile number', type: 'phone', store: 'register', show: function (a, ctx) { return !!(ctx && ctx.names); },
+  [{ key: 'p_name', sec: 'consent', label: 'Participant\u2019s Name', type: 'name', store: 'register', show: function (a, ctx) { return !!(ctx && ctx.names); } },
+   { key: 'p_phone', sec: 'consent', label: 'Your mobile number (for the researcher only)', type: 'phone', store: 'register', show: function (a, ctx) { return !!(ctx && ctx.names); },
     hint: 'For example 03001234567. Kept with your name only.' }],
   [
     { key: 'age', sec: 's1', label: 'Age (years)', type: 'int', min: CFG.AGE_MIN, max: CFG.AGE_MAX },
@@ -259,7 +283,7 @@ const MENU_ITEMS = [
   ['PI: set the web app address', 'menuWebApp'],
   ['PI: automatic updates on or off', 'menuAuto']
 ];
-const RELEASE_NOTE = 'Version 2.5: "PI: set the web app address": paste the Web app URL from Deploy > Manage deployments once, and every link (survey, pilot, debug, PI app) uses it. Fixes links that showed "Page not found". Version 2.4: the PI app connects by its link alone, no code: "PI: my phone app link" gives a private link; "PI: disconnect all phones" makes it stop working. Version 2.3: PI phone app (dashboard and link sharing). Connect a phone once with a code from "PI: connect my phone"; the app shows counts, flags and the links, never names or mobile numbers. Version 2.2: debug link for testing (works even when the survey is closed; answers go to a separate DEBUG tab, are never counted or exported, and no name or mobile number is kept; the page shows the worked-out scores after each test). Version 2.1: updates now install themselves every hour (switch in the menu); the Dashboard shows the script version. Version 2.0 replaced the dual-practice survey with the screen time study: 1-month screening question, consent with name and mobile number, Sections 1 to 5 of the revised Annexure A, pilot link, factor sums and means, flags for fast and repeat responses, dashboard by department and PGY, SPSS and Excel export.';
+const RELEASE_NOTE = 'Version 2.6: the consent screen is Annexure B of the ASRB synopsis word for word, and can be printed (filled in, or blank for hard copies). Version 2.5: "PI: set the web app address": paste the Web app URL from Deploy > Manage deployments once, and every link (survey, pilot, debug, PI app) uses it. Fixes links that showed "Page not found". Version 2.4: the PI app connects by its link alone, no code: "PI: my phone app link" gives a private link; "PI: disconnect all phones" makes it stop working. Version 2.3: PI phone app (dashboard and link sharing). Connect a phone once with a code from "PI: connect my phone"; the app shows counts, flags and the links, never names or mobile numbers. Version 2.2: debug link for testing (works even when the survey is closed; answers go to a separate DEBUG tab, are never counted or exported, and no name or mobile number is kept; the page shows the worked-out scores after each test). Version 2.1: updates now install themselves every hour (switch in the menu); the Dashboard shows the script version. Version 2.0 replaced the dual-practice survey with the screen time study: 1-month screening question, consent with name and mobile number, Sections 1 to 5 of the revised Annexure A, pilot link, factor sums and means, flags for fast and repeat responses, dashboard by department and PGY, SPSS and Excel export.';
 function exports_() {
   return { VERSION: CFG.VERSION, RELEASE_NOTE: RELEASE_NOTE, SCHEMA_VER: CFG.SCHEMA_VER, MENU: CFG.MENU, MENU_ITEMS: MENU_ITEMS,
     setup: setup, setupQuiet: setupQuiet, doPost: doPost, doGet: doGet, menuRefresh: menuRefresh, menuLink: menuLink, menuExport: menuExport,

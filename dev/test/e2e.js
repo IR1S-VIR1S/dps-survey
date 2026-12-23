@@ -94,8 +94,13 @@ let phoneNo = 1000000;
     await next(p);
     ok(await p.locator('.err').count() === 1, 'the screening question must be answered');
     await screen(p);
-    ok(await h1(p) === 'Information and consent' && await p.locator('#f-p_name').count() === 1 && await p.locator('#f-p_phone').count() === 1, 'consent asks for name and mobile number (register on by default)');
-    ok(/name and mobile number are kept in a separate, locked register/.test(await p.locator('.info').textContent()) && /screens/.test(await p.locator('.info').textContent()), 'information describes this study and the register');
+    ok(await h1(p) === 'Participant Consent Form' && await p.locator('#f-p_name').count() === 1 && await p.locator('#f-p_phone').count() === 1, 'consent asks for name and mobile number (register on by default)');
+    // Annexure B word for word: every paragraph of the ASRB form appears on screen exactly
+    { const want = JSON.parse(fs.readFileSync(path.join(__dirname, 'annexure_b.json'), 'utf8'));
+      const shown = (await p.locator('main').innerText()).replace(/\s+/g, ' ');
+      const missing = want.filter((t) => !shown.includes(t.replace(/\s+/g, ' ')));
+      ok(missing.length === 0, 'consent screen holds every line of Annexure B exactly; missing: ' + missing.join(' | ')); }
+    await shot(p, '03-consent-form', true);
     ok(await p.locator('#i-p_phone').getAttribute('inputmode') === 'tel', 'telephone keypad for the mobile number');
     await next(p);
     ok(await p.locator('.err').count() === 6, 'Agree and start with nothing filled marks four ticks, name and number');
@@ -332,6 +337,7 @@ let phoneNo = 1000000;
     await p.locator('.bn[data-tab="links"]').click();
     ok(await p.locator('.lcard').count() === 2 && await p.locator('#l-debug').count() === 0, 'Links tab: main and pilot only, no debug card');
     ok((await p.locator('#l-pilot .lurl').textContent()).endsWith('&pilot=1'), 'pilot link correct');
+    ok((await p.locator('#blankform').getAttribute('href')) === 'https://ir1s-vir1s.github.io/dps-survey/?form=1', 'Links tab has the blank consent form for hard copies');
     ok(decodeURIComponent(await p.locator('#l-main [data-a="wa"]').getAttribute('href')).includes('?d=' + DEP), 'WhatsApp button carries the invitation and the main link');
     await p.locator('#l-main [data-a="copy"]').click();
     const GH = 'https://ir1s-vir1s.github.io/dps-survey/?d=' + DEP;
@@ -388,6 +394,30 @@ let phoneNo = 1000000;
     S.ui.alerts.length = 0; G('menuPhone()'); const l = URL0 + 'pi.html?' + (/pi\.html\?(\S+)/.exec(S.ui.alerts.pop().msg) || [])[1];
     await p.goto(l); await p.waitForSelector('.hero');
     await shot(p, '34-pi-dark', true);
+    await c.close();
+  }
+
+  // ---------------------------------------------------------------- 9c. consent form printing
+  {
+    const { c, p } = await newPhone('printform');
+    await p.goto(URL); await p.waitForSelector('#f-elig_month');
+    await screen(p);
+    for (const k of ['con_read', 'con_agree', 'con_withdraw', 'con_publish']) await p.locator('#f-' + k + ' .tick').click();
+    await p.fill('#i-p_name', 'Sana Tariq');
+    await p.evaluate(() => { window.print = () => { window.__printed = (window.__printed || 0) + 1; }; });
+    await p.locator('#printform').click();
+    await p.waitForFunction(() => window.__printed === 1);
+    const paper = await p.locator('#printarea').innerText();
+    ok(/\u2611 You have read and understood the information provided\./.test(paper) && /Participant\u2019s Name: Sana Tariq/.test(paper) && /Date: \d\d-\d\d-\d{4}/.test(paper) && /Signature: _{5,}/.test(paper), 'Print fills in the ticks, name and date, and leaves the signature line');
+    await p.emulateMedia({ media: 'print' });
+    ok(await p.locator('#printarea').isVisible() && !(await p.locator('header').isVisible()), 'only the form is printed');
+    await p.pdf({ path: path.join(shots, 'consent-filled.pdf'), format: 'A4' });
+    await p.emulateMedia({ media: 'screen' });
+    await p.goto(URL0 + '?form=1'); await p.waitForSelector('.paper');
+    ok((await p.locator('.paper').innerText()).includes('\u2610 You voluntarily agree') && /Participant\u2019s Name: _{5,}/.test(await p.locator('.paper').innerText()), 'blank form for hard copies: empty boxes and lines');
+    await p.emulateMedia({ media: 'print' }); await p.pdf({ path: path.join(shots, 'consent-blank.pdf'), format: 'A4' }); await p.emulateMedia({ media: 'screen' });
+    const info = cp.spawnSync('pdfinfo', [path.join(shots, 'consent-blank.pdf')], { encoding: 'utf8' }).stdout;
+    ok(/Pages:\s+[12]\b/.test(info), 'blank form prints on ' + ((/Pages:\s+(\d+)/.exec(info) || [])[1]) + ' A4 page(s)');
     await c.close();
   }
 
