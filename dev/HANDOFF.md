@@ -1,5 +1,13 @@
 # HANDOFF: PG survey repository
 
+## 23 Dec 2026: version 2.3 (script), PI phone app; page build d2d9cbfae40f
+- New PI app at pi.html on the same site (own manifest, installable; same service worker). Look and colours follow TBDM Field: teal bar with update icon, status strip, number box, colour-meaning tiles, banded headings, bottom bar (Home, Links, Flags, Settings), night mode.
+- Connect once: Sheet menu "PI: connect my phone" shows the app link and an 8-character code (15 minutes, one use, 5 wrong tries cancel it; only its hash is kept). The phone gets a random key; the Sheet keeps only its hash (PHONE_* properties). "PI: disconnect all phones" cuts every phone off.
+- op pi returns counts, 14-day counts, department and PGY counts, flags (response numbers and reasons) and the three links. Never names or mobile numbers. The last copy is kept on the phone for no-signal viewing.
+- Links tab: Share (phone share sheet), WhatsApp with an invitation text, Copy, QR on screen, Poster. Debug card: Share, Copy, QR only.
+- Read-only: opening or closing the survey, export and erase stay in the Sheet.
+- Tests: run.js 197/197; e2e 127/127, one run (PI's rule from 23 Dec: run the phone suite once unless there is a reason to repeat).
+
 ## 23 Dec 2026: version 2.2 (script), debug link; page build 2b27b4525785
 - Debug link: the main link plus &debug=1, shown in "PI: survey, pilot and debug links, QR posters". Works when the survey is closed and on a phone that already answered; own storage on the phone (sts-*-dbg-*), so it never marks the phone as answered.
 - Answers get the same checks, then go to a new DEBUG tab (DBG-0001...), with answers and worked-out values only: no name, mobile number or phone id. Never in RESPONSES, REGISTER, SCREENED_OUT, the target count or the export. Dashboard shows the debug count apart.

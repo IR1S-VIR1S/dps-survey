@@ -310,6 +310,75 @@ let phoneNo = 1000000;
     await c.close();
   }
 
+  // ---------------------------------------------------------------- 9b. PI app: connect, dashboard, links, flags, offline, disconnect
+  {
+    S.webAppUrl = 'https://script.google.com/macros/s/' + DEP + '/exec';
+    const PIURL = URL0 + 'pi.html?d=' + DEP;
+    const { c, p } = await newPhone('pi', { permissions: ['clipboard-read', 'clipboard-write'] });
+    await p.goto(PIURL); await p.waitForSelector('#code');
+    await shot(p, '30-pi-connect');
+    await p.fill('#code', 'ZZZZ ZZZZ'); await p.locator('#connect').click();
+    await p.waitForFunction(() => /No code is waiting/.test(document.getElementById('cmsg').textContent));
+    ok(true, 'PI app: connecting without a code from the Sheet is refused with a clear message');
+    S.ui.alerts.length = 0; G('menuPhone()');
+    const code = (/\n\s+([A-Z0-9]{4}) ([A-Z0-9]{4})\n/.exec(S.ui.alerts.pop().msg) || []).slice(1).join(' ');
+    await p.fill('#code', code.toLowerCase()); await p.locator('#connect').click();
+    await p.waitForSelector('.hero .big b');
+    const n = rows('RESPONSES').length;
+    ok(await p.locator('.hero .big b').textContent() === String(n) && /of 157/.test(await p.locator('.hero .big').textContent()), 'PI app dashboard shows responses of 157');
+    ok(await p.locator('.spark .sc').count() === 14 && await p.locator('.barrow').count() > 0, 'last 14 days and department bars shown');
+    const flagsN = rows('RESPONSES').filter((r) => String(r.flag_fast) === '1').length + rows('RESPONSES').filter((r) => String(r.flag_dup) === '1').length;
+    ok(await p.locator('.bn[data-tab="flags"] .badge').textContent() === String(flagsN), 'flag count on the bar');
+    await shot(p, '31-pi-home', true);
+    await p.locator('.bn[data-tab="links"]').click();
+    ok(await p.locator('.lcard').count() === 3, 'three link cards: main, pilot, debug');
+    ok((await p.locator('#l-pilot .lurl').textContent()).endsWith('&pilot=1') && (await p.locator('#l-debug .lurl').textContent()).endsWith('&debug=1'), 'pilot and debug links correct');
+    ok(await p.locator('#l-debug [data-a="wa"]').count() === 0 && await p.locator('#l-debug [data-a="poster"]').count() === 0, 'debug card has no WhatsApp or poster button');
+    ok(decodeURIComponent(await p.locator('#l-main [data-a="wa"]').getAttribute('href')).includes('?d=' + DEP), 'WhatsApp button carries the invitation and the main link');
+    await p.locator('#l-main [data-a="copy"]').click();
+    const GH = 'https://ir1s-vir1s.github.io/dps-survey/?d=' + DEP;
+    ok(await p.evaluate(() => navigator.clipboard.readText()) === GH, 'Copy puts the main link on the clipboard');
+    await p.locator('#l-pilot [data-a="qr"]').click(); await p.waitForSelector('.qrimg');
+    await p.waitForFunction(() => document.querySelector('.qrimg').complete);
+    await shot(p, '33-pi-qr');
+    const dec = cp.spawnSync('python3', ['-c', 'import cv2,sys;im=cv2.imread(sys.argv[1]);print(cv2.QRCodeDetector().detectAndDecode(im)[0])', path.join(shots, '33-pi-qr.png')], { encoding: 'utf8' });
+    ok(dec.stdout.trim() === GH + '&pilot=1', 'QR in the app scans to the pilot link (' + dec.stdout.trim() + ')');
+    await p.locator('#qrclose').click();
+    await shot(p, '32-pi-links', true);
+    await p.locator('.bn[data-tab="flags"]').click();
+    ok(await p.locator('.feedrow').count() === flagsN, 'Flags tab lists each flag');
+    ok(!/Ayesha|Hira|Bilal|0300/.test(await p.locator('body').textContent()), 'no names or mobile numbers anywhere in the PI app');
+    // offline: the saved copy opens
+    c.offline_ = true; await p.reload(); await p.waitForSelector('.hero .big b');
+    await p.waitForFunction(() => /No signal/.test(document.querySelector('.sync').textContent));
+    ok(await p.locator('.hero .big b').textContent() === String(n), 'with no signal the saved dashboard opens and says so');
+    c.offline_ = false;
+    await p.locator('#sync').click(); await p.waitForFunction(() => /Updated/.test(document.querySelector('.sync').textContent));
+    ok(true, 'update button refreshes when the signal is back');
+    await p.locator('.bn[data-tab="settings"]').click();
+    await p.locator('#unpair').click(); await p.locator('#keep').click();
+    ok(await p.locator('.hero, .list').count() > 0 && await p.locator('#code').count() === 0, 'Cancel keeps the phone connected');
+    await p.locator('#unpair').click(); await p.locator('#dooff').click();
+    await p.waitForSelector('#code');
+    ok(await p.evaluate(() => !localStorage.getItem('stspi-token') && !localStorage.getItem('stspi-data')), 'Disconnect removes the key and the saved dashboard');
+    await c.close();
+    // a phone disconnected from the Sheet is sent back to the connect screen
+    const ph2 = await newPhone('pi2');
+    G('menuPhone()'); const c2 = (/\n\s+([A-Z0-9]{4}) ([A-Z0-9]{4})\n/.exec(S.ui.alerts.pop().msg) || []).slice(1).join('');
+    await ph2.p.goto(PIURL); await ph2.p.fill('#code', c2); await ph2.p.locator('#connect').click(); await ph2.p.waitForSelector('.hero');
+    S.ui.alerts.length = 0; G('menuPhoneOff()');
+    await ph2.p.locator('#sync').click(); await ph2.p.waitForSelector('#code');
+    ok(/not connected/.test(await ph2.p.locator('#cmsg').textContent()), 'disconnected in the Sheet: the app returns to Connect with a message');
+    await ph2.c.close();
+  }
+  {
+    const { c, p } = await newPhone('pidark', { colorScheme: 'dark' });
+    G('menuPhone()'); const c3 = (/\n\s+([A-Z0-9]{4}) ([A-Z0-9]{4})\n/.exec(S.ui.alerts.pop().msg) || []).slice(1).join('');
+    await p.goto(URL0 + 'pi.html?d=' + DEP); await p.fill('#code', c3); await p.locator('#connect').click(); await p.waitForSelector('.hero');
+    await shot(p, '34-pi-dark', true);
+    await c.close();
+  }
+
   // ---------------------------------------------------------------- 10. posters, dark mode, contrast
   for (const [u, n, want] of [[URL, '11-poster', URL], [PURL, '12-poster-pilot', PURL]]) {
     const { c, p } = await newPhone('poster', { viewport: { width: 800, height: 1100 }, isMobile: false, hasTouch: false });
@@ -337,6 +406,11 @@ let phoneNo = 1000000;
     const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
     const pairs = [['ink', 'bg'], ['ink', 'card'], ['muted', 'card'], ['muted', 'bg'], ['teal-ink', 'teal'], ['on-ink', 'on'], ['bad', 'card'], ['bad', 'bad-soft'], ['warn-ink', 'warn-soft'], ['ink', 'good-soft'], ['test-ink', 'test']];
     [['light', light], ['dark', dark]].forEach(([n, v]) => pairs.forEach(([f, b]) => { const r = ratio(v[f], v[b]); ok(r >= 4.5, n + ' contrast ' + f + ' on ' + b + ' = ' + r.toFixed(2)); }));
+    // PI app: fixed pairs from pi.css (white on the coloured tiles and cards, and their light text)
+    const piPairs = [['#ffffff', '#0e5e5a'], ['#cfe7e3', '#0e5e5a'], ['#ffffff', '#1e63a3'], ['#d3e4f4', '#1e63a3'], ['#ffffff', '#3b2a6b'], ['#ffffff', '#b3261e'], ['#fbd9d6', '#b3261e'],
+      ['#4a3708', '#fbf1d3'], ['#6b5719', '#fbf1d3'], ['#8c1d18', '#fdecea'], ['#8f3b35', '#fdecea'], ['#05603a', '#dff5ea'], ['#8c1d18', '#fde3e0'], ['#5b6b68', '#ffffff'], ['#5b6b68', '#f4f6f5'],
+      ['#f1dfa8', '#33290f'], ['#d6c27f', '#33290f'], ['#ffb4ab', '#3a1714'], ['#e8a49c', '#3a1714'], ['#9aaca8', '#172220'], ['#6fcfc3', '#16302d'], ['#e6f2f0', '#0a4744']];
+    piPairs.forEach(([f, b]) => { const r = ratio(f, b); ok(r >= 4.5, 'PI app contrast ' + f + ' on ' + b + ' = ' + r.toFixed(2)); });
   }
   const dash = book.getSheetByName('DASHBOARD').getDataRange().getValues().map((r) => r.join(' | ')).join('\n');
   ok(/5 of 157/.test(dash) && /through the pilot link \| 1/.test(dash) && /Screened out \(under 1 month in post\) \| 1/.test(dash), 'dashboard after the phone runs: 5 of 157, 1 pilot, 1 screened out');
