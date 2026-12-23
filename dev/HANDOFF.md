@@ -1,5 +1,8 @@
 # HANDOFF: PG survey repository
 
+## 3.2 (23 Dec 2026)
+Duplex printing: each trainee = 6 pages, 3 sheets. Page 1 consent, page 2 blank (back of consent), pages 3 to 6 proforma (S1 | S2 | S3 + S4 Q1-4 | S4 Q5 + S5 + footer). Applies to phone print, iPhone PDF and the board PDF menu. Consent-only or proforma-only prints have no blank. Tests: script 217/217, phone 177/177 (new duplex check).
+
 ## 23 Dec 2026: version 3.1 (script), page build 3afd6acd2abc: consent on one A4 page
 - Consent page only (.pfc): body 10.5 pt (from 11.5), line height 1.3, tighter heading and paragraph spacing, page margins 15 mm (from 18). No words cut: Annexure B must stay word for word. The proforma is unchanged.
 - Checked as one A4 page: blank and filled (long name), phone print and the Sheet's PDF page (Chromium render; Google's own converter not checked).

@@ -2,7 +2,7 @@
 // The workbook sends counts, flags and links only (never names or mobile numbers). The last copy is kept on the
 // phone so the dashboard opens with no signal; it says when it was last updated.
 'use strict';
-const BUILD_ID = '3afd6acd2abc';
+const BUILD_ID = '05de98b59299';
 const LS = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } },

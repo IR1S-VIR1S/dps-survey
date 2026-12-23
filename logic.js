@@ -1,7 +1,7 @@
 // GENERATED from script/DPS_Survey.gs by dev/build.js. Do not edit by hand.
 'use strict';
 const CFG = {
-  VERSION: '3.1',
+  VERSION: '3.2',
   SCHEMA_VER: 2,
   MENU: 'Screen Time Survey',
   SYSTEM: 'STS',
@@ -215,6 +215,8 @@ function formHtml_(a, o) {
     h.push('<p>Signature: ' + (o.online ? '<span class="u">given online by ticking the boxes and sending the form</span>' : line) + '</p>');
     h.push('<p>Date: ' + (o.date ? '<span class="u">' + esc_(o.date) + '</span>' : line) + '</p>');
     h.push('<p class="sg">' + esc_(FORM_B.researcherLabel) + ' ' + esc_(FORM_B.researcher) + '</p><p>Signature: ' + line + '</p><p>Date: ' + line + '</p></div></div>');
+    // Double-sided printing: the back of the consent sheet stays empty, so the proforma starts on a fresh sheet.
+    if (o.duplex !== false && o.proforma !== false) h.push('<div class="pf blankpg">&nbsp;</div>');
   }
   if (o.proforma !== false) {
     h.push('<div class="pf">' + (o.ref ? '<p class="ref">' + esc_(o.ref) + '</p>' : '') + '<h2>' + esc_(FORM_A.title) + '</h2><p>' + esc_(FORM_A.note) + '</p>');
@@ -234,9 +236,11 @@ function formHtml_(a, o) {
       items.forEach(function (t, i) { h.push('<tr><td>' + (i + 1) + '.</td><td>' + esc_(t) + '</td>' + [5, 4, 3, 2, 1].map(function (v) { return '<td class="c">' + (is(prefix + (i + 1), v) ? '\u2713' : '') + '</td>'; }).join('') + '</tr>'); });
       h.push('</table>');
     };
-    grid(FORM_A.s2, FORM_A.cl, 'cl'); grid(FORM_A.s3, FORM_A.ts, 'ts');
+    var page = function () { h.push('</div><div class="pf">' + (o.ref ? '<p class="ref">' + esc_(o.ref) + '</p>' : '')); };
+    page(); grid(FORM_A.s2, FORM_A.cl, 'cl'); page(); grid(FORM_A.s3, FORM_A.ts, 'ts');
     h.push('<h3>' + esc_(FORM_A.s4) + '</h3>');
     FORM_A.q4.forEach(function (q, i) { h.push('<div class="keep"><p>' + (i + 1) + '.&nbsp; ' + esc_(q[1]) + '</p><p class="opts">' + opts(q[0], q[2]) + '</p></div>'); });
+    page();
     h.push('<div class="keep"><p>5.&nbsp; ' + esc_(FORM_A.q5) + '</p><table><tr><th></th><th></th><th>Average hours per day:</th></tr>');
     FORM_A.q5rows.forEach(function (r) { var v = a[r[0]]; h.push('<tr><td>' + r[1] + '</td><td>' + esc_(r[2]) + '</td><td>' + (v !== undefined && v !== '' ? '<span class="u">' + esc_(v) + '</span> hours' : '___hours') + '</td></tr>'); });
     h.push('</table></div><h3>' + esc_(FORM_A.s5) + '</h3>');

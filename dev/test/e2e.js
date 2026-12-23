@@ -538,7 +538,11 @@ let phoneNo = 1000000;
       await ph.p.locator('#printsigned').click(); await ph.p.waitForFunction(() => window.__printed === 1);
       const t = await ph.p.locator('#printarea').innerText();
       ok(/Participant\u2019s Name: Kiran Ali/.test(t) && /Proforma for Data Collection/.test(t) && /\u2611 Other \(Specify\): Pulmonology/.test(t) && /\u2611 PGY-2/.test(t) && (t.match(/\u2713/g) || []).length === 21, 'thank-you print: filled consent and proforma');
-      await ph.p.emulateMedia({ media: 'print' }); await ph.p.pdf({ path: path.join(shots, 'forms-filled.pdf'), format: 'A4' });
+      await ph.p.emulateMedia({ media: 'print' }); await ph.p.pdf({ path: path.join(shots, 'forms-filled.pdf'), format: 'A4', preferCSSPageSize: true });
+      const pg = (k) => cp.spawnSync('pdftotext', ['-f', String(k), '-l', String(k), path.join(shots, 'forms-filled.pdf'), '-'], { encoding: 'utf8' }).stdout.trim();
+      const np = Number((/Pages:\s+(\d+)/.exec(cp.spawnSync('pdfinfo', [path.join(shots, 'forms-filled.pdf')], { encoding: 'utf8' }).stdout) || [])[1]);
+      ok(np === 6 && /Participant Consent Form/.test(pg(1)) && pg(2) === '' && /Proforma for Data Collection/.test(pg(3)) && /Section 2/.test(pg(4)) && /Section 3/.test(pg(5)) && /Section 5/.test(pg(6)) && /Proforma Designed by/.test(pg(6)),
+        'duplex layout: consent, blank back, proforma on pages 3 to 6 (got ' + np + ' pages)');
       await ph.c.close(); }
   }
 
