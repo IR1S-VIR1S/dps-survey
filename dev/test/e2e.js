@@ -310,26 +310,23 @@ let phoneNo = 1000000;
     await c.close();
   }
 
-  // ---------------------------------------------------------------- 9b. PI app: connect, dashboard, links, flags, offline, disconnect
+  // ---------------------------------------------------------------- 9b. PI app: open the private link, dashboard, links, flags, offline, disconnect
   {
     S.webAppUrl = 'https://script.google.com/macros/s/' + DEP + '/exec';
-    const PIURL = URL0 + 'pi.html?d=' + DEP;
+    const linkOf = () => { S.ui.alerts.length = 0; G('menuPhone()'); return URL0 + 'pi.html?' + (/pi\.html\?(\S+)/.exec(S.ui.alerts.pop().msg) || [])[1]; };
     const { c, p } = await newPhone('pi', { permissions: ['clipboard-read', 'clipboard-write'] });
-    await p.goto(PIURL); await p.waitForSelector('#code');
-    await shot(p, '30-pi-connect');
-    await p.fill('#code', 'ZZZZ ZZZZ'); await p.locator('#connect').click();
-    await p.waitForFunction(() => /No code is waiting/.test(document.getElementById('cmsg').textContent));
-    ok(true, 'PI app: connecting without a code from the Sheet is refused with a clear message');
-    S.ui.alerts.length = 0; G('menuPhone()');
-    const code = (/\n\s+([A-Z0-9]{4}) ([A-Z0-9]{4})\n/.exec(S.ui.alerts.pop().msg) || []).slice(1).join(' ');
-    await p.fill('#code', code.toLowerCase()); await p.locator('#connect').click();
-    await p.waitForSelector('.hero .big b');
+    await p.goto(URL0 + 'pi.html?d=' + DEP); await p.waitForSelector('.lock');
+    await shot(p, '30-pi-nolink');
+    ok(/my phone app link/.test(await p.locator('.lock').textContent()), 'without the private link the app says where to get it');
+    await p.goto(linkOf()); await p.waitForSelector('.hero .big b');
+    ok(!/[?&]k=/.test(p.url()), 'the key is taken out of the address bar');
     const n = rows('RESPONSES').length;
-    ok(await p.locator('.hero .big b').textContent() === String(n) && /of 157/.test(await p.locator('.hero .big').textContent()), 'PI app dashboard shows responses of 157');
+    ok(await p.locator('.hero .big b').textContent() === String(n) && /of 157/.test(await p.locator('.hero .big').textContent()), 'opening the link shows the dashboard at once, no code');
     ok(await p.locator('.spark .sc').count() === 14 && await p.locator('.barrow').count() > 0, 'last 14 days and department bars shown');
     const flagsN = rows('RESPONSES').filter((r) => String(r.flag_fast) === '1').length + rows('RESPONSES').filter((r) => String(r.flag_dup) === '1').length;
     ok(await p.locator('.bn[data-tab="flags"] .badge').textContent() === String(flagsN), 'flag count on the bar');
     await shot(p, '31-pi-home', true);
+    await p.reload(); await p.waitForSelector('.hero .big b'); ok(true, 'stays connected after reopening without the key in the address');
     await p.locator('.bn[data-tab="links"]').click();
     ok(await p.locator('.lcard').count() === 3, 'three link cards: main, pilot, debug');
     ok((await p.locator('#l-pilot .lurl').textContent()).endsWith('&pilot=1') && (await p.locator('#l-debug .lurl').textContent()).endsWith('&debug=1'), 'pilot and debug links correct');
@@ -348,7 +345,6 @@ let phoneNo = 1000000;
     await p.locator('.bn[data-tab="flags"]').click();
     ok(await p.locator('.feedrow').count() === flagsN, 'Flags tab lists each flag');
     ok(!/Ayesha|Hira|Bilal|0300/.test(await p.locator('body').textContent()), 'no names or mobile numbers anywhere in the PI app');
-    // offline: the saved copy opens
     c.offline_ = true; await p.reload(); await p.waitForSelector('.hero .big b');
     await p.waitForFunction(() => /No signal/.test(document.querySelector('.sync').textContent));
     ok(await p.locator('.hero .big b').textContent() === String(n), 'with no signal the saved dashboard opens and says so');
@@ -357,33 +353,32 @@ let phoneNo = 1000000;
     ok(true, 'update button refreshes when the signal is back');
     await p.locator('.bn[data-tab="settings"]').click();
     await p.locator('#unpair').click(); await p.locator('#keep').click();
-    ok(await p.locator('.hero, .list').count() > 0 && await p.locator('#code').count() === 0, 'Cancel keeps the phone connected');
+    ok(await p.locator('.lock').count() === 0, 'Cancel keeps the phone connected');
     await p.locator('#unpair').click(); await p.locator('#dooff').click();
-    await p.waitForSelector('#code');
+    await p.waitForSelector('.lock');
     ok(await p.evaluate(() => !localStorage.getItem('stspi-token') && !localStorage.getItem('stspi-data')), 'Disconnect removes the key and the saved dashboard');
     await c.close();
-    // a phone disconnected from the Sheet is sent back to the connect screen
+    // disconnected from the Sheet: the app returns to the start screen with a message
     const ph2 = await newPhone('pi2');
-    G('menuPhone()'); const c2 = (/\n\s+([A-Z0-9]{4}) ([A-Z0-9]{4})\n/.exec(S.ui.alerts.pop().msg) || []).slice(1).join('');
-    await ph2.p.goto(PIURL); await ph2.p.fill('#code', c2); await ph2.p.locator('#connect').click(); await ph2.p.waitForSelector('.hero');
+    await ph2.p.goto(linkOf()); await ph2.p.waitForSelector('.hero');
     S.ui.alerts.length = 0; G('menuPhoneOff()');
-    await ph2.p.locator('#sync').click(); await ph2.p.waitForSelector('#code');
-    ok(/not connected/.test(await ph2.p.locator('#cmsg').textContent()), 'disconnected in the Sheet: the app returns to Connect with a message');
-    // connect fails: the app says why (web app not open to Anyone, workbook too old)
-    G('menuPhone()'); const c4 = (/\n\s+([A-Z0-9]{4}) ([A-Z0-9]{4})\n/.exec(S.ui.alerts.pop().msg) || []).slice(1).join('');
+    await ph2.p.locator('#sync').click(); await ph2.p.waitForSelector('.lock');
+    ok(/no longer works/.test(await ph2.p.locator('#cmsg').textContent()), 'disconnected in the Sheet: the app says the link no longer works');
+    // unreachable web app on first open: the app names the Anyone setting
+    const l3 = linkOf();
     ph2.c.offline_ = true;
-    await ph2.p.fill('#code', c4); await ph2.p.locator('#connect').click();
-    await ph2.p.waitForFunction(() => /Who has access: Anyone/.test(document.getElementById('cmsg').textContent), null, { timeout: 15000 });
+    await ph2.p.goto(l3);
+    await ph2.p.waitForFunction(() => /Who has access: Anyone/.test(document.body.textContent), null, { timeout: 15000 });
     ok(true, 'unreachable web app: the app names the Anyone setting');
     ph2.c.offline_ = false;
-    await ph2.p.locator('#connect').click(); await ph2.p.waitForSelector('.hero');
-    ok(true, 'after fixing, the same code connects');
+    await ph2.p.locator('#sync').click(); await ph2.p.waitForSelector('.hero');
+    ok(true, 'after fixing, tapping update connects');
     await ph2.c.close();
   }
   {
     const { c, p } = await newPhone('pidark', { colorScheme: 'dark' });
-    G('menuPhone()'); const c3 = (/\n\s+([A-Z0-9]{4}) ([A-Z0-9]{4})\n/.exec(S.ui.alerts.pop().msg) || []).slice(1).join('');
-    await p.goto(URL0 + 'pi.html?d=' + DEP); await p.fill('#code', c3); await p.locator('#connect').click(); await p.waitForSelector('.hero');
+    S.ui.alerts.length = 0; G('menuPhone()'); const l = URL0 + 'pi.html?' + (/pi\.html\?(\S+)/.exec(S.ui.alerts.pop().msg) || [])[1];
+    await p.goto(l); await p.waitForSelector('.hero');
     await shot(p, '34-pi-dark', true);
     await c.close();
   }

@@ -12,7 +12,7 @@
  */
 
 const CFG = {
-  VERSION: '2.3',
+  VERSION: '2.4',
   SCHEMA_VER: 2,
   MENU: 'Screen Time Survey',
   SYSTEM: 'STS',
@@ -254,11 +254,11 @@ const MENU_ITEMS = [
   ['PI: name register on or off', 'menuNames'],
   ['PI: erase all test responses', 'menuErase'],
   ['PI: clear debug answers', 'menuClearDebug'],
-  ['PI: connect my phone (PI app)', 'menuPhone'],
+  ['PI: my phone app link (PI app)', 'menuPhone'],
   ['PI: disconnect all phones', 'menuPhoneOff'],
   ['PI: automatic updates on or off', 'menuAuto']
 ];
-const RELEASE_NOTE = 'Version 2.3: PI phone app (dashboard and link sharing). Connect a phone once with a code from "PI: connect my phone"; the app shows counts, flags and the links, never names or mobile numbers. Version 2.2: debug link for testing (works even when the survey is closed; answers go to a separate DEBUG tab, are never counted or exported, and no name or mobile number is kept; the page shows the worked-out scores after each test). Version 2.1: updates now install themselves every hour (switch in the menu); the Dashboard shows the script version. Version 2.0 replaced the dual-practice survey with the screen time study: 1-month screening question, consent with name and mobile number, Sections 1 to 5 of the revised Annexure A, pilot link, factor sums and means, flags for fast and repeat responses, dashboard by department and PGY, SPSS and Excel export.';
+const RELEASE_NOTE = 'Version 2.4: the PI app connects by its link alone, no code: "PI: my phone app link" gives a private link; "PI: disconnect all phones" makes it stop working. Version 2.3: PI phone app (dashboard and link sharing). Connect a phone once with a code from "PI: connect my phone"; the app shows counts, flags and the links, never names or mobile numbers. Version 2.2: debug link for testing (works even when the survey is closed; answers go to a separate DEBUG tab, are never counted or exported, and no name or mobile number is kept; the page shows the worked-out scores after each test). Version 2.1: updates now install themselves every hour (switch in the menu); the Dashboard shows the script version. Version 2.0 replaced the dual-practice survey with the screen time study: 1-month screening question, consent with name and mobile number, Sections 1 to 5 of the revised Annexure A, pilot link, factor sums and means, flags for fast and repeat responses, dashboard by department and PGY, SPSS and Excel export.';
 function exports_() {
   return { VERSION: CFG.VERSION, RELEASE_NOTE: RELEASE_NOTE, SCHEMA_VER: CFG.SCHEMA_VER, MENU: CFG.MENU, MENU_ITEMS: MENU_ITEMS,
     setup: setup, setupQuiet: setupQuiet, doPost: doPost, doGet: doGet, menuRefresh: menuRefresh, menuLink: menuLink, menuExport: menuExport,
@@ -418,7 +418,6 @@ function doPost(e) {
   if (req.op === 'hello') return json_({ ok: true, system: CFG.SYSTEM, version: CFG.VERSION, live: on_('LIVE'), names: on_('NAMES'), test: isTest_() });
   if (req.op === 'submit') return json_(submit_(req));
   if (req.op === 'screenout') return json_(screenout_(req));
-  if (req.op === 'pair') return json_(pair_(req));
   if (req.op === 'pi') return json_(piSummary_(req));
   return json_({ ok: false, code: 'bad', error: 'Unknown request.' });
 }
@@ -528,57 +527,43 @@ function menuClearDebug() {
 }
 
 // ---------------------------------------------------------------- PI phone app
-// A phone is connected once with a one-time code shown in the Sheet (15 minutes, one use). The phone then holds a
-// random key; only its SHA-256 is kept here. The app receives counts, flags and links only: never names or numbers.
-const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-function newCode_() { var c = ''; var b = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, ''); for (var i = 0; i < 8; i++) c += CODE_CHARS.charAt(parseInt(b.substr(i * 4, 4), 16) % CODE_CHARS.length); return c; }
+// The PI's app link carries a long random key (48 hex). Opening it connects the phone; no code to type. The Sheet keeps
+// the key in its private script settings so the menu can show the same link again, and checks phones against its hash.
+// "PI: disconnect all phones" deletes the key: every connected phone and the old link stop working; the menu then makes a new one.
+function piKey_() {
+  var P = props_(), k = P.getProperty('PI_KEY');
+  if (!/^[0-9a-f]{48}$/.test(k || '')) {
+    k = sha_(Utilities.getUuid() + ':' + Utilities.getUuid() + ':' + Date.now()).slice(0, 48);
+    P.setProperties({ PI_KEY: k });
+    P.setProperty('PHONE_' + sha_('phone:' + k).slice(0, 40), now_());
+    log_('PI app link made', '');
+  }
+  return k;
+}
+function piLink_() { var d = deploymentId_(); return d ? CFG.APP_URL + 'pi.html?d=' + d + '&k=' + piKey_() : ''; }
 function menuPhone() {
   if (!piOnly_()) return;
-  var ui = ui_(), link = deploymentId_() ? CFG.APP_URL + 'pi.html?d=' + deploymentId_() : '';
+  var ui = ui_(), link = piLink_();
   if (!link) { ui.alert('Not deployed yet', 'Deploy the web app first: Deploy > New deployment > Web app, Execute as Me, Who has access Anyone. Then use this menu again.', ui.ButtonSet.OK); return; }
-  var code = newCode_();
-  props_().setProperties({ PAIR_CODE: sha_('pair:' + code), PAIR_UNTIL: String(Date.now() + 15 * 60 * 1000), PAIR_FAILS: '0' });
-  log_('phone code made', 'valid 15 minutes');
-  ui.alert('Connect your phone', '1. On your phone, open this link (send it to yourself on WhatsApp):\n' + link +
-    '\n\n2. Type this code in the app:\n\n      ' + code.slice(0, 4) + ' ' + code.slice(4) +
-    '\n\nThe code works once, for 15 minutes. Do not share it. The app shows counts, flags and the survey links; never names or mobile numbers.', ui.ButtonSet.OK);
+  ui.alert('Your PI app link', 'Open this link on your phone (send it to yourself on WhatsApp). The app opens connected; then add it to your Home Screen.\n\n' + link +
+    '\n\nThis link is private: anyone who has it sees the dashboard (counts, flags and survey links; never names or mobile numbers). If it ever goes to someone else, use "PI: disconnect all phones" and get a new link here.', ui.ButtonSet.OK);
 }
 function phoneKeys_() { var all = props_().getProperties(), k = []; Object.keys(all).forEach(function (x) { if (x.indexOf('PHONE_') === 0) k.push(x); }); return k; }
 function menuPhoneOff() {
   if (!piOnly_()) return;
   var ui = ui_(), keys = phoneKeys_();
   if (!keys.length) { ui.alert('No phones connected', 'No phone is connected to the PI app.', ui.ButtonSet.OK); return; }
-  if (ui.alert('Disconnect all phones?', keys.length + ' phone(s) will lose access to the PI app at their next refresh. You can connect again with a new code.', ui.ButtonSet.OK_CANCEL) !== ui.Button.OK) return;
+  if (ui.alert('Disconnect all phones?', 'Every phone loses the PI app at its next refresh, and the old link stops working. "PI: my phone app link" then gives a new link.', ui.ButtonSet.OK_CANCEL) !== ui.Button.OK) return;
   keys.forEach(function (k) { props_().deleteProperty(k); });
-  props_().deleteProperty('PAIR_CODE');
-  log_('phones disconnected', String(keys.length));
-  ui.alert('Done', keys.length + ' phone(s) disconnected.', ui.ButtonSet.OK);
-}
-function pair_(req) {
-  var P = props_(), code = String(req.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  var lock = LockService.getScriptLock();
-  try { lock.waitLock(20000); } catch (err) { return { ok: false, code: 'busy', error: 'Busy, try again.' }; }
-  try {
-    var want = P.getProperty('PAIR_CODE'), until = Number(P.getProperty('PAIR_UNTIL') || 0);
-    if (!want || Date.now() > until) return { ok: false, code: 'nocode', error: 'No code is waiting. In the Sheet, use "' + CFG.MENU + ' > PI: connect my phone" for a new code.' };
-    if (code.length !== 8 || sha_('pair:' + code) !== want) {
-      var fails = Number(P.getProperty('PAIR_FAILS') || 0) + 1;
-      if (fails >= 5) { P.deleteProperty('PAIR_CODE'); log_('phone code cancelled', '5 wrong tries'); return { ok: false, code: 'nocode', error: 'Too many wrong tries. Make a new code in the Sheet.' }; }
-      P.setProperty('PAIR_FAILS', String(fails));
-      return { ok: false, code: 'wrong', error: 'That code is not right. ' + (5 - fails) + ' tries left.' };
-    }
-    P.deleteProperty('PAIR_CODE');
-    var token = sha_(Utilities.getUuid() + ':' + Utilities.getUuid() + ':' + Date.now()).slice(0, 48);
-    P.setProperty('PHONE_' + sha_('phone:' + token).slice(0, 40), now_());
-  } finally { lock.releaseLock(); }
-  log_('phone connected', '');
-  return { ok: true, token: token };
+  props_().deleteProperty('PI_KEY');
+  log_('phones disconnected', '');
+  ui.alert('Done', 'All phones disconnected. Use "PI: my phone app link" for a new link.', ui.ButtonSet.OK);
 }
 function phoneOk_(token) { token = String(token || ''); return /^[0-9a-f]{48}$/.test(token) && props_().getProperty('PHONE_' + sha_('phone:' + token).slice(0, 40)) !== null; }
 function dayOf_(v) { return v instanceof Date ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd') : String(v || '').slice(0, 10); }
 function timeOf_(v) { return v instanceof Date ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd HH:mm') : String(v || ''); }
 function piSummary_(req) {
-  if (!phoneOk_(req.token)) return { ok: false, code: 'auth', error: 'This phone is not connected. Make a new code in the Sheet: "' + CFG.MENU + ' > PI: connect my phone".' };
+  if (!phoneOk_(req.token)) return { ok: false, code: 'auth', error: 'This link no longer works. In the Sheet use "' + CFG.MENU + ' > PI: my phone app link" and open the new link.' };
   var resp = rows_(tab_(TABS.R, R_HEAD)), n = resp.length;
   var pilot = resp.filter(function (r) { return String(r.pilot) === '1'; }).length;
   var count = function (key) { return fieldOf_(key).codes.map(function (c) { return [c[1], resp.filter(function (r) { return String(r[key]) === String(c[0]); }).length]; }); };

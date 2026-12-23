@@ -1,5 +1,7 @@
 # HANDOFF: PG survey repository
 
+## 23 Dec 2026: version 2.4 (script), page build 4ebde5338b26: no code. "PI: my phone app link" gives pi.html?d=...&k=<48-hex key>; opening it connects (key stored, removed from the address bar). Key kept in PI_KEY, phones checked against PHONE_<hash>. "PI: disconnect all phones" deletes both; the menu then makes a new link. op pair removed. run.js 193/193, e2e 131/131 (one run).
+
 ## 23 Dec 2026: page build a7eb104697ec: PI app says why a connect failed (no internet, slow, web app not open to Anyone, Sheet below 2.3); script unchanged.
 
 ## 23 Dec 2026: version 2.3 (script), PI phone app; page build d2d9cbfae40f

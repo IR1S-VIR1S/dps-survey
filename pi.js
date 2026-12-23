@@ -2,7 +2,7 @@
 // The workbook sends counts, flags and links only (never names or mobile numbers). The last copy is kept on the
 // phone so the dashboard opens with no signal; it says when it was last updated.
 'use strict';
-const BUILD_ID = 'a7eb104697ec';
+const BUILD_ID = '4ebde5338b26';
 const LS = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } },
@@ -11,6 +11,9 @@ const LS = {
 const QS = new URLSearchParams(location.search);
 const okD = (d) => /^[A-Za-z0-9_-]{20,120}$/.test(d || '');
 if (okD(QS.get('d'))) LS.set('stspi-d', QS.get('d'));
+// The private link carries the key: keep it on the phone and take it out of the address bar.
+if (/^[0-9a-f]{48}$/.test(QS.get('k') || '')) { if (LS.get('stspi-token') !== QS.get('k')) LS.del('stspi-data'); LS.set('stspi-token', QS.get('k')); }
+if (QS.get('k')) { try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ } }
 const D = LS.get('stspi-d') || '';
 const API = () => 'https://script.google.com/macros/s/' + D + '/exec';
 const T = { tab: 'home', data: null, busy: false, err: '', online: navigator.onLine !== false };
@@ -54,11 +57,11 @@ async function post(body, ms) {
 async function why(e) {
   if (navigator.onLine === false) return 'No internet on this phone. Try again when online.';
   if (e && e.name === 'AbortError') return 'The workbook took too long to answer. Tap again; the first request of the day can be slow.';
-  if (e && /HTTP 404/.test(e.message)) return 'This link points to a web app that does not exist. In the Sheet, use "PI: connect my phone" again and open the new link.';
+  if (e && /HTTP 404/.test(e.message)) return 'This link points to a web app that does not exist. In the Sheet, use "PI: my phone app link" again and open the new link.';
   try {
     const r = await fetch(API(), { method: 'GET', redirect: 'follow' });
     const j = JSON.parse(await r.text());
-    if (j && j.ok) return 'The workbook answered (version ' + j.version + ') but this request failed. Tap again.' + (j.version < '2.3' ? ' The Sheet needs version 2.3: wait for the automatic update or use "PI: install update".' : '');
+    if (j && j.ok) return 'The workbook answered (version ' + j.version + ') but this request failed. Tap again.' + (j.version < '2.4' ? ' The Sheet needs version 2.4: wait for the automatic update or use "PI: install update".' : '');
   } catch (e2) { /* falls through */ }
   return 'The workbook web app is not open to everyone. In Apps Script: Deploy > Manage deployments > pencil > Who has access: Anyone > Deploy. Then try again.';
 }
@@ -71,32 +74,16 @@ async function refresh(quiet) {
     else if (r && r.code === 'auth') { LS.del('stspi-token'); LS.del('stspi-data'); T.data = null; T.err = r.error; }
     else if (r && r.code === 'setup') T.err = 'The workbook is being updated. Try again in a minute.';
     else T.err = (r && r.error) || 'Could not update.';
-  } catch (e) { T.online = false; T.err = 'No signal or workbook not reachable: showing the copy saved on this phone.'; }
+  } catch (e) { T.online = false; T.err = T.data ? 'No signal or workbook not reachable: showing the copy saved on this phone.' : 'Checking...'; if (!T.data) why(e).then((w) => { T.err = w; draw(); }); }
   T.busy = false; draw();
 }
 
 // ---------------------------------------------------------------- connect this phone
 function connectScreen() {
-  const box = el('input', { id: 'code', type: 'text', inputmode: 'text', autocomplete: 'one-time-code', autocapitalize: 'characters', maxlength: '9', placeholder: 'ABCD 2345' });
-  const msg = el('div', { class: 'err', id: 'cmsg', text: T.err || '' });
-  const go = async () => {
-    const code = box.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (code.length !== 8) { msg.textContent = 'The code has 8 letters and numbers.'; return; }
-    btn.disabled = true; msg.textContent = 'Connecting...';
-    try {
-      const r = await post({ op: 'pair', code });
-      if (r && r.ok) { LS.set('stspi-token', r.token); T.err = ''; draw(); refresh(true); return; }
-      msg.textContent = (r && r.error) || 'Could not connect.';
-    } catch (e) { msg.textContent = 'Checking...'; msg.textContent = await why(e); }
-    btn.disabled = false;
-  };
-  const btn = el('button', { type: 'button', class: 'btn primary block', id: 'connect', onclick: go }, 'Connect');
-  box.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
   return el('div', { class: 'lock' }, [
     el('h1', { text: 'Screen Time Survey' }), el('p', { text: 'PI app: dashboard and survey links' }),
-    D ? el('div', { class: 'joinbox' }, [el('label', { for: 'code', text: 'Code from the Sheet' }), box, btn, msg])
-      : el('p', { class: 'err', text: 'Open this app from the link the Sheet gives you ("PI: connect my phone").' }),
-    el('ol', { class: 'jsteps' }, [el('li', { text: 'On a computer, open the survey Sheet.' }), el('li', { text: 'Menu Screen Time Survey > PI: connect my phone.' }), el('li', { text: 'Type the 8-character code here.' })])
+    T.err ? el('div', { class: 'err', id: 'cmsg', text: T.err }) : null,
+    el('ol', { class: 'jsteps' }, [el('li', { text: 'On a computer, open the survey Sheet.' }), el('li', { text: 'Menu Screen Time Survey > PI: my phone app link.' }), el('li', { text: 'Open that link on this phone. The app opens connected.' })])
   ]);
 }
 

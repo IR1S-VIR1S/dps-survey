@@ -182,42 +182,30 @@ S.props.SCHEMA_VER = '1'; eq(call({ op: 'hello' }).code, 'setup', 'a workbook no
   S.user = 'other@x.org'; S.ui.alerts.length = 0; G('menuClearDebug()'); ok(/Not allowed/.test(S.ui.alerts.pop().title) && rows('DEBUG').length === 1, 'only the PI can clear debug answers'); S.user = PI;
 }
 
-// ================================================================ 3c. PI phone app: connect with a code, then the dashboard summary
+// ================================================================ 3c. PI phone app: private link, then the dashboard summary
 {
-  S.webAppUrl = null; S.ui.alerts.length = 0; G('menuPhone()'); ok(/Not deployed/.test(S.ui.alerts.pop().title), 'connect needs a deployed web app');
+  S.webAppUrl = null; S.ui.alerts.length = 0; G('menuPhone()'); ok(/Not deployed/.test(S.ui.alerts.pop().title), 'app link needs a deployed web app');
   S.webAppUrl = 'https://script.google.com/macros/s/AKfycbTEST_deployment_id_123456/exec';
-  eq(call({ op: 'pi', token: 'f'.repeat(48) }).code, 'auth', 'the dashboard refuses a phone that is not connected');
-  eq(call({ op: 'pair', code: 'ABCD2345' }).code, 'nocode', 'no code waiting: refused');
+  eq(call({ op: 'pi', token: 'f'.repeat(48) }).code, 'auth', 'the dashboard refuses an unknown key');
+  eq(call({ op: 'pair', code: 'ABCD2345' }).code, 'bad', 'no code step any more');
   S.ui.alerts.length = 0; G('menuPhone()');
-  const msg = S.ui.alerts.pop().msg, code = (/\n\s+([A-Z0-9]{4}) ([A-Z0-9]{4})\n/.exec(msg) || []).slice(1).join('');
-  ok(code.length === 8 && msg.includes('https://ir1s-vir1s.github.io/dps-survey/pi.html?d=AKfycbTEST_deployment_id_123456'), 'menu gives the app link and an 8-character code');
-  ok(!JSON.stringify(S.props).includes(code), 'the code itself is not stored, only its hash');
-  eq(call({ op: 'pair', code: 'ZZZZZZZZ' }).code, 'wrong', 'a wrong code is refused');
-  const p1 = call({ op: 'pair', code: code.toLowerCase().slice(0, 4) + ' ' + code.slice(4) });
-  ok(p1.ok && /^[0-9a-f]{48}$/.test(p1.token), 'the right code (any case, with a space) connects the phone');
-  ok(!JSON.stringify(S.props).includes(p1.token), 'the phone key is stored only as a hash');
-  eq(call({ op: 'pair', code }).code, 'nocode', 'a code works once');
-  const sm = call({ op: 'pi', token: p1.token });
+  const msg = S.ui.alerts.pop().msg, key = (/pi\.html\?d=AKfycbTEST_deployment_id_123456&k=([0-9a-f]{48})/.exec(msg) || [])[1];
+  ok(!!key, 'menu gives the private app link with its key');
+  G('menuPhone()'); ok(S.ui.alerts.pop().msg.includes(key), 'the same link is shown again later');
+  const sm = call({ op: 'pi', token: key });
   const nR = rows('RESPONSES').length;
   ok(sm.ok && sm.n === nR && sm.target === 157 && sm.days.length === 14 && sm.dept.length > 10 && sm.pgy.length === 5, 'summary: counts, 14 days, departments and years');
   ok(sm.days[13][1] === nR, 'today counts every response made today');
   ok(sm.links.main.endsWith('?d=AKfycbTEST_deployment_id_123456') && sm.links.pilot.endsWith('&pilot=1') && sm.links.debug.endsWith('&debug=1'), 'summary carries the three links');
   ok(sm.flags.length > 0 && sm.flags.every((f) => /^STS-/.test(f[0])), 'summary lists flags by response number');
-  const txt = JSON.stringify(sm);
-  ok(!/Ayesha|Hira|Bilal|3001234567|0300/.test(txt) && !('register' in sm), 'summary never holds names or mobile numbers');
-  // five wrong tries cancel the code
-  G('menuPhone()'); S.ui.alerts.pop();
-  let last; for (let i = 0; i < 5; i++) last = call({ op: 'pair', code: 'WRONG' + i + 'AA' });
-  eq(last.code, 'nocode', 'five wrong tries cancel the code');
-  // a code older than 15 minutes is refused
-  G('menuPhone()'); const m2 = S.ui.alerts.pop().msg, c2 = (/\n\s+([A-Z0-9]{4}) ([A-Z0-9]{4})\n/.exec(m2) || []).slice(1).join('');
-  S.props.PAIR_UNTIL = String(S.now - 1);
-  eq(call({ op: 'pair', code: c2 }).code, 'nocode', 'an expired code is refused');
-  // disconnect
-  S.user = 'other@x.org'; S.ui.alerts.length = 0; G('menuPhoneOff()'); ok(/Not allowed/.test(S.ui.alerts.pop().title), 'only the PI can disconnect phones'); S.user = PI;
-  S.ui.alerts.length = 0; S.ui.okcancel = ['cancel']; G('menuPhoneOff()'); ok(call({ op: 'pi', token: p1.token }).ok, 'Cancel keeps the phone connected');
-  S.ui.alerts.length = 0; G('menuPhoneOff()'); eq(call({ op: 'pi', token: p1.token }).code, 'auth', 'disconnect all phones cuts the app off');
+  ok(!/Ayesha|Hira|Bilal|3001234567|0300/.test(JSON.stringify(sm)), 'summary never holds names or mobile numbers');
+  S.user = 'other@x.org'; S.ui.alerts.length = 0; G('menuPhone()'); ok(/Not allowed/.test(S.ui.alerts.pop().title), 'only the PI gets the app link');
+  G('menuPhoneOff()'); ok(/Not allowed/.test(S.ui.alerts.pop().title), 'only the PI can disconnect phones'); S.user = PI;
+  S.ui.alerts.length = 0; S.ui.okcancel = ['cancel']; G('menuPhoneOff()'); ok(call({ op: 'pi', token: key }).ok, 'Cancel keeps the link working');
+  S.ui.alerts.length = 0; G('menuPhoneOff()'); eq(call({ op: 'pi', token: key }).code, 'auth', 'disconnect all phones: the old link stops working');
   S.ui.alerts.length = 0; G('menuPhoneOff()'); ok(/No phones/.test(S.ui.alerts.pop().title), 'nothing to disconnect says so');
+  G('menuPhone()'); const key2 = (/&k=([0-9a-f]{48})/.exec(S.ui.alerts.pop().msg) || [])[1];
+  ok(key2 && key2 !== key && call({ op: 'pi', token: key2 }).ok, 'a new link is made after disconnecting, and works');
 }
 
 // ================================================================ 4. links, export, erase
