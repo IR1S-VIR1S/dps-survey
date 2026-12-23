@@ -12,7 +12,7 @@
  */
 
 const CFG = {
-  VERSION: '3.0',
+  VERSION: '3.1',
   SCHEMA_VER: 2,
   MENU: 'Screen Time Survey',
   SYSTEM: 'STS',
@@ -201,11 +201,12 @@ const FORM_A = {
   footer: 'Proforma Designed by Dr. Muhammad Irfan Alam'
 };
 function esc_(t) { return String(t === undefined || t === null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-const FORM_CSS = 'body{font-family:"Times New Roman",Times,serif;font-size:11.5pt;line-height:1.4;color:#000}' +
+const FORM_CSS = '@page{size:A4;margin:15mm}body{font-family:"Times New Roman",Times,serif;font-size:11.5pt;line-height:1.4;color:#000}' +
   '.pf{page-break-after:always;break-after:page}.pf:last-child{page-break-after:auto;break-after:auto}h2{text-align:center;font-size:15pt;margin:0 0 10px}h3{font-size:12pt;margin:14px 0 6px}' +
   'p{margin:0 0 5px}table{border-collapse:collapse;width:100%;margin:4px 0 8px;page-break-inside:auto}td,th{border:1px solid #000;padding:3px 5px;vertical-align:top;font-size:10.5pt}' +
   'th{font-weight:bold;text-align:center}td.c{text-align:center;width:9%}.u{text-decoration:underline}.keep{page-break-inside:avoid;break-inside:avoid}.ref{font-size:9pt;text-align:right;color:#444}' +
-  '.pfoot{margin-top:14px;font-style:italic}.opts{margin:0 0 6px 22px}';
+  '.pfoot{margin-top:14px;font-style:italic}.opts{margin:0 0 6px 22px}' +
+  '.pfc{font-size:10.5pt;line-height:1.3}.pfc h2{font-size:14pt;margin:0 0 6px}.pfc h3{font-size:11pt;margin:7px 0 2px}.pfc p{margin:0 0 3px}.pfc .sg{margin-top:10px}';
 // One trainee's forms (or blank ones when a is empty): consent (Annexure B) then proforma (Annexure A).
 // o: { consent: true, proforma: true, date: 'DD-MM-YYYY', ref: 'STS-0001', online: true }
 function formHtml_(a, o) {
@@ -215,16 +216,16 @@ function formHtml_(a, o) {
   var codesOf = function (k) { return fieldOf_(k).codes.map(function (c) { return c[0]; }); };
   var h = [];
   if (o.consent !== false) {
-    h.push('<div class="pf">' + (o.ref ? '<p class="ref">' + esc_(o.ref) + '</p>' : '') + '<h2>' + esc_(FORM_B.title) + '</h2>');
+    h.push('<div class="pf pfc">' + (o.ref ? '<p class="ref">' + esc_(o.ref) + '</p>' : '') + '<h2>' + esc_(FORM_B.title) + '</h2>');
     FORM_B.head.forEach(function (x) { h.push('<p><b>' + esc_(x[0]) + ':</b> ' + esc_(x[1]) + '</p>'); });
     h.push('<p>' + esc_(FORM_B.greeting) + '</p><p>' + esc_(FORM_B.opening) + '</p>');
     FORM_B.sections.forEach(function (x) { h.push('<h3>' + esc_(x[0]) + '</h3>'); x[1].forEach(function (t) { h.push('<p>' + esc_(t) + '</p>'); }); });
     h.push('<div class="keep"><h3>' + esc_(FORM_B.statementTitle) + '</h3><p>' + esc_(FORM_B.statementLead) + '</p>');
     CONSENT.forEach(function (c) { h.push('<p>' + box(String(a[c[0]]) === '1') + ' ' + esc_(c[1]) + '</p>'); });
-    h.push('<br><p>' + esc_(FORM_B.nameLabel) + ' ' + (a.p_name ? '<span class="u">' + esc_(a.p_name) + '</span>' : line) + '</p>');
+    h.push('<p class="sg">' + esc_(FORM_B.nameLabel) + ' ' + (a.p_name ? '<span class="u">' + esc_(a.p_name) + '</span>' : line) + '</p>');
     h.push('<p>Signature: ' + (o.online ? '<span class="u">given online by ticking the boxes and sending the form</span>' : line) + '</p>');
-    h.push('<p>Date: ' + (o.date ? '<span class="u">' + esc_(o.date) + '</span>' : line) + '</p><br>');
-    h.push('<p>' + esc_(FORM_B.researcherLabel) + ' ' + esc_(FORM_B.researcher) + '</p><p>Signature: ' + line + '</p><p>Date: ' + line + '</p></div></div>');
+    h.push('<p>Date: ' + (o.date ? '<span class="u">' + esc_(o.date) + '</span>' : line) + '</p>');
+    h.push('<p class="sg">' + esc_(FORM_B.researcherLabel) + ' ' + esc_(FORM_B.researcher) + '</p><p>Signature: ' + line + '</p><p>Date: ' + line + '</p></div></div>');
   }
   if (o.proforma !== false) {
     h.push('<div class="pf">' + (o.ref ? '<p class="ref">' + esc_(o.ref) + '</p>' : '') + '<h2>' + esc_(FORM_A.title) + '</h2><p>' + esc_(FORM_A.note) + '</p>');
@@ -378,7 +379,7 @@ const MENU_ITEMS = [
   ['PI: set the web app address', 'menuWebApp'],
   ['PI: automatic updates on or off', 'menuAuto']
 ];
-const RELEASE_NOTE = 'Version 3.0: Data tab in the PI app (answers without names or numbers, for live statistics on the phone). Version 2.9: the PI app forms list shows names and can be filtered by pilot or main link, or searched. Version 2.8: the PI app prints filled forms: each trainee\u2019s consent form and proforma together, one at a time or all at once. Version 2.7: printable proforma (Annexure A of the ASRB synopsis, word for word): blank for hard copies, a filled copy for each trainee after sending, and "PI: printable forms for the board (PDF)" makes consent plus proforma for every response in Drive. Version 2.6: the consent screen is Annexure B of the ASRB synopsis word for word, and can be printed (filled in, or blank for hard copies). Version 2.5: "PI: set the web app address": paste the Web app URL from Deploy > Manage deployments once, and every link (survey, pilot, debug, PI app) uses it. Fixes links that showed "Page not found". Version 2.4: the PI app connects by its link alone, no code: "PI: my phone app link" gives a private link; "PI: disconnect all phones" makes it stop working. Version 2.3: PI phone app (dashboard and link sharing). Connect a phone once with a code from "PI: connect my phone"; the app shows counts, flags and the links, never names or mobile numbers. Version 2.2: debug link for testing (works even when the survey is closed; answers go to a separate DEBUG tab, are never counted or exported, and no name or mobile number is kept; the page shows the worked-out scores after each test). Version 2.1: updates now install themselves every hour (switch in the menu); the Dashboard shows the script version. Version 2.0 replaced the dual-practice survey with the screen time study: 1-month screening question, consent with name and mobile number, Sections 1 to 5 of the revised Annexure A, pilot link, factor sums and means, flags for fast and repeat responses, dashboard by department and PGY, SPSS and Excel export.';
+const RELEASE_NOTE = 'Version 3.1: the consent form prints on one A4 page. Version 3.0: Data tab in the PI app (answers without names or numbers, for live statistics on the phone). Version 2.9: the PI app forms list shows names and can be filtered by pilot or main link, or searched. Version 2.8: the PI app prints filled forms: each trainee\u2019s consent form and proforma together, one at a time or all at once. Version 2.7: printable proforma (Annexure A of the ASRB synopsis, word for word): blank for hard copies, a filled copy for each trainee after sending, and "PI: printable forms for the board (PDF)" makes consent plus proforma for every response in Drive. Version 2.6: the consent screen is Annexure B of the ASRB synopsis word for word, and can be printed (filled in, or blank for hard copies). Version 2.5: "PI: set the web app address": paste the Web app URL from Deploy > Manage deployments once, and every link (survey, pilot, debug, PI app) uses it. Fixes links that showed "Page not found". Version 2.4: the PI app connects by its link alone, no code: "PI: my phone app link" gives a private link; "PI: disconnect all phones" makes it stop working. Version 2.3: PI phone app (dashboard and link sharing). Connect a phone once with a code from "PI: connect my phone"; the app shows counts, flags and the links, never names or mobile numbers. Version 2.2: debug link for testing (works even when the survey is closed; answers go to a separate DEBUG tab, are never counted or exported, and no name or mobile number is kept; the page shows the worked-out scores after each test). Version 2.1: updates now install themselves every hour (switch in the menu); the Dashboard shows the script version. Version 2.0 replaced the dual-practice survey with the screen time study: 1-month screening question, consent with name and mobile number, Sections 1 to 5 of the revised Annexure A, pilot link, factor sums and means, flags for fast and repeat responses, dashboard by department and PGY, SPSS and Excel export.';
 function exports_() {
   return { VERSION: CFG.VERSION, RELEASE_NOTE: RELEASE_NOTE, SCHEMA_VER: CFG.SCHEMA_VER, MENU: CFG.MENU, MENU_ITEMS: MENU_ITEMS,
     setup: setup, setupQuiet: setupQuiet, doPost: doPost, doGet: doGet, menuRefresh: menuRefresh, menuLink: menuLink, menuExport: menuExport,

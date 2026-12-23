@@ -1,7 +1,7 @@
 // GENERATED from script/DPS_Survey.gs by dev/build.js. Do not edit by hand.
 'use strict';
 const CFG = {
-  VERSION: '3.0',
+  VERSION: '3.1',
   SCHEMA_VER: 2,
   MENU: 'Screen Time Survey',
   SYSTEM: 'STS',
@@ -190,11 +190,12 @@ const FORM_A = {
   footer: 'Proforma Designed by Dr. Muhammad Irfan Alam'
 };
 function esc_(t) { return String(t === undefined || t === null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-const FORM_CSS = 'body{font-family:"Times New Roman",Times,serif;font-size:11.5pt;line-height:1.4;color:#000}' +
+const FORM_CSS = '@page{size:A4;margin:15mm}body{font-family:"Times New Roman",Times,serif;font-size:11.5pt;line-height:1.4;color:#000}' +
   '.pf{page-break-after:always;break-after:page}.pf:last-child{page-break-after:auto;break-after:auto}h2{text-align:center;font-size:15pt;margin:0 0 10px}h3{font-size:12pt;margin:14px 0 6px}' +
   'p{margin:0 0 5px}table{border-collapse:collapse;width:100%;margin:4px 0 8px;page-break-inside:auto}td,th{border:1px solid #000;padding:3px 5px;vertical-align:top;font-size:10.5pt}' +
   'th{font-weight:bold;text-align:center}td.c{text-align:center;width:9%}.u{text-decoration:underline}.keep{page-break-inside:avoid;break-inside:avoid}.ref{font-size:9pt;text-align:right;color:#444}' +
-  '.pfoot{margin-top:14px;font-style:italic}.opts{margin:0 0 6px 22px}';
+  '.pfoot{margin-top:14px;font-style:italic}.opts{margin:0 0 6px 22px}' +
+  '.pfc{font-size:10.5pt;line-height:1.3}.pfc h2{font-size:14pt;margin:0 0 6px}.pfc h3{font-size:11pt;margin:7px 0 2px}.pfc p{margin:0 0 3px}.pfc .sg{margin-top:10px}';
 // One trainee's forms (or blank ones when a is empty): consent (Annexure B) then proforma (Annexure A).
 // o: { consent: true, proforma: true, date: 'DD-MM-YYYY', ref: 'STS-0001', online: true }
 function formHtml_(a, o) {
@@ -204,16 +205,16 @@ function formHtml_(a, o) {
   var codesOf = function (k) { return fieldOf_(k).codes.map(function (c) { return c[0]; }); };
   var h = [];
   if (o.consent !== false) {
-    h.push('<div class="pf">' + (o.ref ? '<p class="ref">' + esc_(o.ref) + '</p>' : '') + '<h2>' + esc_(FORM_B.title) + '</h2>');
+    h.push('<div class="pf pfc">' + (o.ref ? '<p class="ref">' + esc_(o.ref) + '</p>' : '') + '<h2>' + esc_(FORM_B.title) + '</h2>');
     FORM_B.head.forEach(function (x) { h.push('<p><b>' + esc_(x[0]) + ':</b> ' + esc_(x[1]) + '</p>'); });
     h.push('<p>' + esc_(FORM_B.greeting) + '</p><p>' + esc_(FORM_B.opening) + '</p>');
     FORM_B.sections.forEach(function (x) { h.push('<h3>' + esc_(x[0]) + '</h3>'); x[1].forEach(function (t) { h.push('<p>' + esc_(t) + '</p>'); }); });
     h.push('<div class="keep"><h3>' + esc_(FORM_B.statementTitle) + '</h3><p>' + esc_(FORM_B.statementLead) + '</p>');
     CONSENT.forEach(function (c) { h.push('<p>' + box(String(a[c[0]]) === '1') + ' ' + esc_(c[1]) + '</p>'); });
-    h.push('<br><p>' + esc_(FORM_B.nameLabel) + ' ' + (a.p_name ? '<span class="u">' + esc_(a.p_name) + '</span>' : line) + '</p>');
+    h.push('<p class="sg">' + esc_(FORM_B.nameLabel) + ' ' + (a.p_name ? '<span class="u">' + esc_(a.p_name) + '</span>' : line) + '</p>');
     h.push('<p>Signature: ' + (o.online ? '<span class="u">given online by ticking the boxes and sending the form</span>' : line) + '</p>');
-    h.push('<p>Date: ' + (o.date ? '<span class="u">' + esc_(o.date) + '</span>' : line) + '</p><br>');
-    h.push('<p>' + esc_(FORM_B.researcherLabel) + ' ' + esc_(FORM_B.researcher) + '</p><p>Signature: ' + line + '</p><p>Date: ' + line + '</p></div></div>');
+    h.push('<p>Date: ' + (o.date ? '<span class="u">' + esc_(o.date) + '</span>' : line) + '</p>');
+    h.push('<p class="sg">' + esc_(FORM_B.researcherLabel) + ' ' + esc_(FORM_B.researcher) + '</p><p>Signature: ' + line + '</p><p>Date: ' + line + '</p></div></div>');
   }
   if (o.proforma !== false) {
     h.push('<div class="pf">' + (o.ref ? '<p class="ref">' + esc_(o.ref) + '</p>' : '') + '<h2>' + esc_(FORM_A.title) + '</h2><p>' + esc_(FORM_A.note) + '</p>');

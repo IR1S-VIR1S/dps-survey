@@ -140,10 +140,13 @@ h3.fh { font-size: 16px; margin: 14px 0 6px; }
 .paper table { border-collapse: collapse; width: 100%; margin: 4px 0 10px; } .paper td, .paper th { border: 1px solid #000000; padding: 3px 5px; vertical-align: top; font-size: 13px; }
 .paper th { text-align: center; } .paper td.c { text-align: center; width: 9%; }
 .paper .keep { break-inside: avoid; page-break-inside: avoid; }
+.paper .sg { margin-top: 12px; }
 .paper .pf + .pf { margin-top: 24px; }
 @media print {
-  @page { size: A4; margin: 18mm; }
+  @page { size: A4; margin: 15mm; }
   .paper { border: 0; padding: 0; font-size: 11.5pt; } .paper td, .paper th { font-size: 10.5pt; }
+  .paper .pfc { font-size: 10.5pt; line-height: 1.3; } .paper .pfc h2 { font-size: 14pt; margin: 0 0 6px; } .paper .pfc h3 { font-size: 11pt; margin: 7px 0 2px; } .paper .pfc p { margin: 0 0 3px; } .paper .pfc .sg { margin-top: 10px; } .paper .pfc .keep { break-inside: auto; page-break-inside: auto; }
+  .formpage main { padding: 0; max-width: none; }
   .paper .pf { break-after: page; page-break-after: always; } .paper .pf:last-child { break-after: auto; page-break-after: auto; } .paper .pf + .pf { margin-top: 0; }
   body.printing > *:not(#printarea) { display: none !important; }
   body.printing #printarea { display: block; }

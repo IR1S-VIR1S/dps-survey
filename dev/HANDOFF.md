@@ -1,5 +1,10 @@
 # HANDOFF: PG survey repository
 
+## 23 Dec 2026: version 3.1 (script), page build 3afd6acd2abc: consent on one A4 page
+- Consent page only (.pfc): body 10.5 pt (from 11.5), line height 1.3, tighter heading and paragraph spacing, page margins 15 mm (from 18). No words cut: Annexure B must stay word for word. The proforma is unchanged.
+- Checked as one A4 page: blank and filled (long name), phone print and the Sheet's PDF page (Chromium render; Google's own converter not checked).
+- run.js 217/217, e2e 176/176.
+
 ## 23 Dec 2026: version 3.0 (script), page build ef8c431ea498: Data tab
 - New bottom tab Data (Home, Data, Links, Flags, Settings). op data sends every response's answers and scores with code labels, without names, numbers, consent ticks or phone ids.
 - Shown, for All / Main / Pilot and with flagged responses kept or left out: objective 1 (self-report categories for total, non-academic, academic, bedtime; phone hours total, academic, non-academic as median (IQR) and mean +/- SD); objectives 2 and 3 (mean scores, Cronbach's alpha, Spearman or Pearson correlations of phone hours with both scores with 95% CI and p, scatter, scores by self-reported total category with Kruskal-Wallis); subgroups by gender, PGY, programme, department; CSV share of the selection.

@@ -516,7 +516,8 @@ let phoneNo = 1000000;
     ok(/\u2611 You have read and understood the information provided\./.test(paper) && /Participant\u2019s Name: Sana Tariq/.test(paper) && /Date: \d\d-\d\d-\d{4}/.test(paper) && /Signature: _{5,}/.test(paper), 'Print fills in the ticks, name and date, and leaves the signature line');
     await p.emulateMedia({ media: 'print' });
     ok(await p.locator('#printarea').isVisible() && !(await p.locator('header').isVisible()), 'only the form is printed');
-    await p.pdf({ path: path.join(shots, 'consent-filled.pdf'), format: 'A4' });
+    await p.pdf({ path: path.join(shots, 'consent-filled.pdf'), format: 'A4', preferCSSPageSize: true });
+    ok(/Pages:\s+1\b/.test(cp.spawnSync('pdfinfo', [path.join(shots, 'consent-filled.pdf')], { encoding: 'utf8' }).stdout), 'filled consent form prints on one A4 page');
     await p.emulateMedia({ media: 'screen' });
     // blank proforma: every line of Annexure A, on A4
     await p.goto(URL0 + '?proforma=1'); await p.waitForSelector('.paper');
@@ -526,9 +527,9 @@ let phoneNo = 1000000;
     await p.emulateMedia({ media: 'print' }); await p.pdf({ path: path.join(shots, 'proforma-blank.pdf'), format: 'A4' }); await p.emulateMedia({ media: 'screen' });
     await p.goto(URL0 + '?form=1'); await p.waitForSelector('.paper');
     ok((await p.locator('.paper').innerText()).includes('\u2610 You voluntarily agree') && /Participant\u2019s Name: _{5,}/.test(await p.locator('.paper').innerText()), 'blank form for hard copies: empty boxes and lines');
-    await p.emulateMedia({ media: 'print' }); await p.pdf({ path: path.join(shots, 'consent-blank.pdf'), format: 'A4' }); await p.emulateMedia({ media: 'screen' });
+    await p.emulateMedia({ media: 'print' }); await p.pdf({ path: path.join(shots, 'consent-blank.pdf'), format: 'A4', preferCSSPageSize: true }); await p.emulateMedia({ media: 'screen' });
     const info = cp.spawnSync('pdfinfo', [path.join(shots, 'consent-blank.pdf')], { encoding: 'utf8' }).stdout;
-    ok(/Pages:\s+[12]\b/.test(info), 'blank form prints on ' + ((/Pages:\s+(\d+)/.exec(info) || [])[1]) + ' A4 page(s)');
+    ok(/Pages:\s+1\b/.test(info), 'blank consent form prints on one A4 page (got ' + ((/Pages:\s+(\d+)/.exec(info) || [])[1]) + ' A4 page(s)');
     await c.close();
     // after sending: consent and filled proforma together
     { const ph = await newPhone('printsent'); await ph.p.goto(URL); await ph.p.waitForSelector('#f-elig_month');
