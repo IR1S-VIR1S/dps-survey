@@ -1,5 +1,8 @@
 # HANDOFF: PG survey repository
 
+## App build (23 Dec 2026, script unchanged 3.3)
+Section 4 (continued): first step is to search Settings (iPhone "Screen Time", Android "Digital Wellbeing"); the demo types the search. Boxes on screen are Number 1 total (orange) above Number 2 study apps (teal), matching the phone and the demo tags; the printed proforma keeps a) academic, b) total. Tests: script 217/217, phone 179/179.
+
 ## 3.3 (23 Dec 2026)
 Proforma on 3 compact pages (S1+S2 | S3+S4 Q1-4 | S4 Q5+S5). Each trainee = 4 pages = 2 duplex sheets, no blanks (user chose this over consent on its own sheet).
 

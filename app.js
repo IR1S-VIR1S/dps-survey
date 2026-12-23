@@ -2,7 +2,7 @@
 // DPS_Survey.gs, so this page and the workbook can never disagree. A link with &pilot=1 marks answers as pilot; &debug=1 sends test answers to the DEBUG tab only. Answers stay on this phone only until they are
 // sent; nothing is kept after a successful send except a mark that this phone has answered.
 'use strict';
-const BUILD_ID = '11aba7894aa7';
+const BUILD_ID = '7668a5c4723a';
 
 // ---------------------------------------------------------------- storage (every key starts with sts-; dps- keys of the old survey are ignored)
 const LS = {
@@ -195,46 +195,47 @@ function consentScreen() {
 const IS_IPHONE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const PHONE_STEPS = {
   iphone: [
-    ['Open ', el('b', { text: 'Settings' }), ' and tap ', el('b', { text: 'Screen Time' }), '.'],
+    ['Open ', el('b', { text: 'Settings' }), ', pull down to show the search bar, search ', el('b', { text: 'Screen Time' }), ' and tap it.'],
     ['Tap ', el('b', { text: 'See All App & Website Activity' }), ' (on older iPhones: See All Activity).'],
     ['At the top, tap ', el('b', { text: 'Week' }), '.'],
-    ['Box b: type the ', el('b', { text: 'Daily Average' }), ' shown at the top.'],
-    ['Box a: scroll down to ', el('b', { text: 'Most Used' }), ' and add up the times of your study and work apps. These are totals for the week, so use ', el('b', { text: 'Week total \u00f7 7' }), ' under the box.']
+    ['Number 1: type the ', el('b', { text: 'Daily Average' }), ' shown at the top.'],
+    ['Number 2: scroll down to ', el('b', { text: 'Most Used' }), ' and add up the times of your study and work apps. These are totals for the week, so use ', el('b', { text: 'Week total \u00f7 7' }), ' under the box.']
   ],
   android: [
-    ['Open ', el('b', { text: 'Settings' }), ' and tap ', el('b', { text: 'Digital Wellbeing & parental controls' }), ' (Samsung: Digital Wellbeing and parental controls).'],
+    ['Open ', el('b', { text: 'Settings' }), ', tap the search icon, search ', el('b', { text: 'Digital Wellbeing' }), ' and tap it (the name differs a little between phones).'],
     ['Tap the chart (or ', el('b', { text: 'Dashboard' }), ') to see the last 7 days.'],
-    ['Box b: if your phone shows a daily average, type it. If not, add up the 7 days and use ', el('b', { text: 'Week total \u00f7 7' }), '.'],
-    ['Box a: tap each of the last 7 days, add up your study and work apps in the app list, then use ', el('b', { text: 'Week total \u00f7 7' }), '.']
+    ['Number 1: if your phone shows a daily average, type it. If not, add up the 7 days and use ', el('b', { text: 'Week total \u00f7 7' }), '.'],
+    ['Number 2: tap each of the last 7 days, add up your study and work apps in the app list, then use ', el('b', { text: 'Week total \u00f7 7' }), '.']
   ]
 };
 // A short looping demo of where to find the numbers: a drawn phone (no real screenshots or logos) that steps through
 // the screens, with a tap mark and a caption for each step. 4 steps, 3 seconds each; still frames if motion is reduced.
 const DEMO = {
   iphone: [
-    { title: 'Settings', rows: ['Notifications', 'Focus', ['Screen Time', 'tap']], cap: 'Settings \u203a Screen Time' },
+    { title: 'Settings', search: 'Screen Time', rows: [['Screen Time', 'tap'], 'Screen Time Passcode'], cap: 'Settings: search Screen Time' },
     { title: 'Screen Time', big: '5h 12m', bars: [3, 5, 4, 6, 5, 7, 4], rows: [['See All App & Website Activity', 'tap']], cap: 'See All App & Website Activity' },
     { title: 'Activity', seg: ['Week', 'Day'], bars: [5, 6, 4, 7, 5, 6, 5], rows: ['Daily Average'], cap: 'Tap Week' },
-    { title: 'Activity: Week', avg: ['Daily Average', '5h 12m', 'b'], rows: [['PDF reader  6h', 'a'], ['Learning app  4h 30m', 'a'], 'Social app  9h'], cap: 'b = Daily Average.  a = study apps \u00f7 7' }
+    { title: 'Activity: Week', avg: ['Daily Average', '5h 12m', '1'], rows: [['PDF reader  6h', '2'], ['Learning app  4h 30m', '2'], 'Social app  9h'], cap: '1 = Daily Average.  2 = study apps \u00f7 7' }
   ],
   android: [
-    { title: 'Settings', rows: ['Apps', 'Battery', ['Digital Wellbeing & parental controls', 'tap']], cap: 'Settings \u203a Digital Wellbeing' },
+    { title: 'Settings', search: 'Digital Wellbeing', rows: [['Digital Wellbeing & parental controls', 'tap'], 'Screen time reminders'], cap: 'Settings: search Digital Wellbeing' },
     { title: 'Digital Wellbeing', ring: '5 h 12 min', rows: [['Tap the chart', 'tap']], cap: 'Tap the chart (Dashboard)' },
     { title: 'Dashboard', bars: [5, 6, 4, 7, 5, 6, 5], days: true, rows: [['Each of the last 7 days', 'tap']], cap: 'Look at the last 7 days' },
-    { title: 'Dashboard: apps', avg: ['Daily average (if shown)', '5 h 12 min', 'b'], rows: [['PDF reader  50 min', 'a'], ['Learning app  40 min', 'a'], 'Social app  1 h 20 min'], cap: 'b = daily average.  a = study apps, 7 days \u00f7 7' }
+    { title: 'Dashboard: apps', avg: ['Daily average (if shown)', '5 h 12 min', '1'], rows: [['PDF reader  50 min', '2'], ['Learning app  40 min', '2'], 'Social app  1 h 20 min'], cap: '1 = daily average.  2 = study apps, 7 days \u00f7 7' }
   ]
 };
 function demoSlide(d, i) {
   const kids = [el('div', { class: 'dtop', text: d.title })];
+  if (d.search) kids.push(el('div', { class: 'dsearch' }, [el('span', { class: 'dmag', 'aria-hidden': 'true' }), el('span', { class: 'dtype', text: d.search })]));
   if (d.seg) kids.push(el('div', { class: 'dseg' }, d.seg.map((x, j) => el('span', { class: j === 0 ? 'on tapme' : '', text: x }))));
   if (d.big) kids.push(el('div', { class: 'dbig', text: d.big }));
   if (d.ring) kids.push(el('div', { class: 'dring tapme' }, el('span', { text: d.ring })));
-  if (d.avg) kids.push(el('div', { class: 'davg mark-' + d.avg[2] }, [el('small', { text: d.avg[0] }), el('b', { text: d.avg[1] }), el('i', { class: 'tagb', text: d.avg[2] })]));
+  if (d.avg) kids.push(el('div', { class: 'davg' }, [el('small', { text: d.avg[0] }), el('b', { text: d.avg[1] }), el('i', { class: 'tagb', text: d.avg[2] })]));
   if (d.bars) kids.push(el('div', { class: 'dbars' }, d.bars.map((h) => el('i', { class: 'b' + h }))));
   if (d.days) kids.push(el('div', { class: 'ddays' }, 'MTWTFSS'.split('').map((x) => el('span', { text: x }))));
   kids.push(el('div', { class: 'drows' }, d.rows.map((r) => {
     const t = Array.isArray(r) ? r[0] : r, mark = Array.isArray(r) ? r[1] : '';
-    return el('div', { class: 'drow' + (mark === 'tap' ? ' tapme' : '') + (mark === 'a' ? ' mark-a' : '') }, [el('span', { text: t }), mark === 'a' ? el('i', { class: 'taga', text: 'a' }) : el('em', { text: '\u203a' })]);
+    return el('div', { class: 'drow' + (mark === 'tap' ? ' tapme' : '') + (mark === '2' ? ' mark-a' : '') }, [el('span', { text: t }), mark === '2' ? el('i', { class: 'taga', text: '2' }) : el('em', { text: '\u203a' })]);
   })));
   return el('div', { class: 'dslide s' + i }, kids);
 }
@@ -267,12 +268,16 @@ function phoneScreen() {
       phoneDemo(which),
       el('ol', { class: 'psteps' }, PHONE_STEPS[which].map((parts) => el('li', {}, parts.map((x) => (x.nodeType ? x.cloneNode(true) : x))))),
       el('p', { class: 'muted', text: 'Hours a day. 1 hour 30 minutes = 1.5, or type 1:30.' })])];
-  const box = (key, letter, label) => {
-    const f = Object.assign({}, fieldOf_(key), { label: letter + ') ' + label, hint: '' });
-    const card = field(f); card.append(weekHelper(key)); return card;
+  // On screen the boxes follow the order the numbers appear on the phone (total at the top, apps below).
+  // The printed proforma keeps the paper's order: a) academic apps, b) total.
+  const box = (key, n, label) => {
+    const f = Object.assign({}, fieldOf_(key), { label: label, hint: '' });
+    const card = field(f); card.classList.add('pbox', 'pbox' + n);
+    const lab = card.querySelector('.lab'); if (lab) lab.prepend(el('i', { class: 'ptag', 'aria-label': 'Number ' + n, text: String(n) }));
+    card.append(weekHelper(key)); return card;
   };
-  kids.push(box('q5a_dev_acad', 'a', 'Academic / work-related apps (PDF readers, learning platforms, medical-education apps, EMR-related apps, productivity tools used for study or clinical work)'));
-  kids.push(box('q5b_dev_total', 'b', 'Total screen time ("Daily Average" or "Total Screen Time")'));
+  kids.push(box('q5b_dev_total', 1, 'Total screen time a day ("Daily Average" or "Total Screen Time")'));
+  kids.push(box('q5a_dev_acad', 2, 'Study and work apps a day (PDF readers, learning platforms, medical-education apps, EMR-related apps, productivity tools used for study or clinical work)'));
   return kids;
 }
 

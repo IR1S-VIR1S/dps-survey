@@ -483,10 +483,18 @@ let phoneNo = 1000000;
     await next(p);
     ok(await h1(p) === 'Section 4: Screen time (continued)', 'question 5 has its own next screen');
     ok(await p.locator('.ostabs [data-os="iphone"].on').count() === 1 && /See All App & Website Activity/.test(await p.locator('.psteps').textContent()) && /Daily Average/.test(await p.locator('.psteps').textContent()), 'iPhone: iPhone steps shown first');
+    ok(/search Screen Time/.test(await p.locator('.psteps li').first().textContent()) && await p.locator('.dsearch').count() >= 1, 'first step: search Settings for Screen Time, shown in the animation');
+    ok(await p.locator('main .pbox').evaluateAll((e) => e.map((x) => x.id || x.querySelector('input').id).join()) === 'i-q5b_dev_total,i-q5a_dev_acad' || await p.locator('main .pbox input').evaluateAll((e) => e.map((x) => x.id).join()) === 'i-q5b_dev_total,i-q5a_dev_acad',
+      'total screen time (number 1) above study apps (number 2), as on the phone');
     await shot(p, '40-phone-time-iphone', true);
     await p.locator('.ostabs [data-os="android"]').click();
-    ok(/Digital Wellbeing & parental controls/.test(await p.locator('.psteps').textContent()), 'Android steps one tap away');
+    ok(/search Digital Wellbeing/.test(await p.locator('.psteps').textContent()), 'Android steps one tap away, starting with a search');
     await shot(p, '41-phone-time-android', true);
+    for (const [t, n] of [[900, 'a-search'], [10500, 'b-numbers']]) {
+      await p.evaluate((ms) => document.getAnimations().forEach((a) => { a.pause(); a.currentTime = (a.effect && a.effect.getTiming().delay || 0) * 0 + ms; }), t);
+      await p.locator('.demo').screenshot({ path: path.join(shots, '42-demo-' + n + '.png') });
+    }
+    await p.evaluate(() => document.getAnimations().forEach((a) => a.play()));
     await next(p);
     ok(await p.locator('#e-q5a_dev_acad').count() === 1 && await p.locator('#e-q5b_dev_total').count() === 1 && await h1(p) === 'Section 4: Screen time (continued)', 'both boxes required on this screen');
     await p.locator('#wk-q5b_dev_total').click(); await p.fill('#wki-q5b_dev_total', '35'); await p.locator('#wkgo-q5b_dev_total').click();
