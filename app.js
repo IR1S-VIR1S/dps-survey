@@ -2,7 +2,7 @@
 // DPS_Survey.gs, so this page and the workbook can never disagree. A link with &pilot=1 marks answers as pilot; &debug=1 sends test answers to the DEBUG tab only. Answers stay on this phone only until they are
 // sent; nothing is kept after a successful send except a mark that this phone has answered.
 'use strict';
-const BUILD_ID = '51634761dad3';
+const BUILD_ID = 'e68cb5412ac7';
 
 // ---------------------------------------------------------------- storage (every key starts with sts-; dps- keys of the old survey are ignored)
 const LS = {
@@ -114,9 +114,9 @@ function many(f) {
       } }, t);
   }));
 }
-// Department and year of residency: a drop-down button that opens a pick list over the page. Tapping an option
+// Section 1 choices (gender, marital status, programme, department, year): a drop-down button that opens a pick list over the page. Tapping an option
 // chooses it; tapping outside the list (or Back on Android) closes it and leaves the screen as it was.
-const DROP_KEYS = ['dept', 'pgy'];
+const DROP_KEYS = ['gender', 'marital', 'program', 'dept', 'pgy'];
 function closeDrop(fromBack) {
   const d = document.getElementById('ddback'); if (!d) return;
   d.remove(); document.removeEventListener('keydown', dropKey);

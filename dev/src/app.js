@@ -114,9 +114,9 @@ function many(f) {
       } }, t);
   }));
 }
-// Department and year of residency: a drop-down button that opens a pick list over the page. Tapping an option
+// Section 1 choices (gender, marital status, programme, department, year): a drop-down button that opens a pick list over the page. Tapping an option
 // chooses it; tapping outside the list (or Back on Android) closes it and leaves the screen as it was.
-const DROP_KEYS = ['dept', 'pgy'];
+const DROP_KEYS = ['gender', 'marital', 'program', 'dept', 'pgy'];
 function closeDrop(fromBack) {
   const d = document.getElementById('ddback'); if (!d) return;
   d.remove(); document.removeEventListener('keydown', dropKey);

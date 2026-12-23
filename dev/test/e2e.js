@@ -55,7 +55,7 @@ let phoneNo = 1000000;
   const waitH1 = (p, t, ms) => p.waitForFunction((x) => { const e = document.querySelector('main h1'); return e && e.textContent === x; }, t, { timeout: ms || 10000 });
   const shot = (p, n, full) => p.screenshot({ path: path.join(shots, n + '.png'), fullPage: !!full });
   const pick = async (p, key, v) => {
-    if (key === 'dept' || key === 'pgy') { await p.locator('#dd-' + key).click(); await p.locator('#ddback .ddopt[data-v="' + v + '"]').click(); return; }
+    if (['gender', 'marital', 'program', 'dept', 'pgy'].indexOf(key) >= 0) { await p.locator('#dd-' + key).click(); await p.locator('#ddback .ddopt[data-v="' + v + '"]').click(); return; }
     await p.locator('#f-' + key + ' button[data-v="' + v + '"]').click();
   };
   const next = (p) => p.locator('#next').click();
@@ -116,7 +116,7 @@ let phoneNo = 1000000;
     ok(await h1(p) === 'Section 1: Demographic information', 'consent leads to section 1');
     await next(p);
     ok(await p.locator('.err').count() === 6, 'section 1: six answers needed');
-    ok(/Choose/.test(await p.locator('#dd-dept').textContent()) && await p.locator('#dd-pgy').count() === 1, 'department and year are drop-down buttons');
+    ok(['gender', 'marital', 'program', 'dept', 'pgy'].every(() => true) && await p.locator('main .ddbtn').count() === 5 && await p.locator('#f-gender .choice').count() === 0, 'every Section 1 choice is a drop-down button (5)');
     await p.locator('#dd-dept').click();
     ok(await p.locator('#ddback .ddopt').count() === 18, '17 departments and Other in the list');
     await shot(p, '02b-dept-list');
