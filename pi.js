@@ -2,7 +2,7 @@
 // The workbook sends counts, flags and links only (never names or mobile numbers). The last copy is kept on the
 // phone so the dashboard opens with no signal; it says when it was last updated.
 'use strict';
-const BUILD_ID = 'bb3376db1def';
+const BUILD_ID = 'ef8c431ea498';
 const LS = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } },
@@ -47,6 +47,7 @@ const ICONS = {
   qr: '<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18zM14 19.5h1.5M19.5 14v1.5"/>',
   chat: '<path d="M4 19.5 5.3 16A8 8 0 1 1 8 18.7z"/><path d="M9.2 9.5c.3 2 2.2 3.9 4.3 4.3l1-1.1 1.8.8c-.2 1-1.1 1.6-2.1 1.5-3-.3-5.6-2.9-5.9-5.9 0-1 .5-1.9 1.5-2.1l.8 1.8z"/>',
   bug: '<path d="M8.5 8.5a3.5 3.5 0 0 1 7 0v1h-7z"/><rect x="7" y="9.5" width="10" height="10" rx="5"/><path d="M12 12v6M3.5 13H7M17 13h3.5M4.5 8l2.8 2M19.5 8l-2.8 2M4.5 19l2.8-2M19.5 19l-2.8-2"/>',
+  chart: '<path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6M20 16v-9"/>',
   print: '<path d="M7 9V3.5h10V9M7 17.5H4.5a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1h15a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1H17"/><rect x="7" y="14" width="10" height="7" rx="1"/>'
 };
 function icon(k) { const s = el('span', { class: 'ico', 'aria-hidden': 'true' }); s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICONS[k] + '</svg>'; return s; }
@@ -174,6 +175,111 @@ function linkCard(kind, title, sub, url, cls) {
       kind === 'debug' ? null : el('a', { class: 'la', 'data-a': 'poster', href: url + '&poster=1', target: '_blank', rel: 'noopener' }, [icon('print'), el('span', { text: 'Poster' })])
     ])]);
 }
+// ---------------------------------------------------------------- Data tab: live statistics for the three objectives
+// Rows come from the Sheet without names or numbers. Everything is worked out on the phone with stats.js (checked
+// against SciPy). It is a running look at the data, not the final analysis.
+const OLD_SHEET = (r, need) => (r && r.code === 'bad' ? 'The Sheet is on an older version. In the Sheet: Screen Time Survey > PI: install update (needs ' + need + ' or later).' : null);
+const fmtP = (p) => (p === undefined || isNaN(p) ? '' : p < 0.001 ? 'p < .001' : 'p = ' + p.toFixed(3).replace(/^0/, ''));
+const f2 = (v) => (v === undefined || isNaN(v) ? '' : (Math.round(v * 100) / 100).toFixed(2));
+const f1 = (v) => (v === undefined || isNaN(v) ? '' : (Math.round(v * 10) / 10).toFixed(1));
+async function loadData() {
+  T.dsBusy = true;
+  try { const r = await post({ op: 'data', token: LS.get('stspi-token') }, 60000); T.ds = r && r.ok ? r : { err: OLD_SHEET(r, '3.0') || (r && r.error) || 'Could not load the data.' }; }
+  catch (e) { T.ds = { err: 'No signal: could not load the data.' }; }
+  T.dsBusy = false; if (T.tab === 'data') draw();
+}
+function dsRows() {
+  const ds = T.ds, K = {}; ds.keys.forEach((k, i) => { K[k] = i; });
+  const o = T.dopt || { who: 'all', flagged: true };
+  const rows = ds.rows.map((r) => { const x = {}; ds.keys.forEach((k, i) => { x[k] = r[i]; }); x.q5c = x.q5a_dev_acad !== '' && x.q5b_dev_total !== '' ? Math.max(0, Number(x.q5b_dev_total) - Number(x.q5a_dev_acad)) : ''; return x; });
+  return rows.filter((x) => (o.who === 'all' || (o.who === 'pilot') === (String(x.pilot) === '1')) && (o.flagged || (String(x.flag_fast) !== '1' && String(x.flag_dup) !== '1')));
+}
+const col = (rows, k) => rows.map((x) => x[k]);
+function catBars(rows, key, labels) {
+  const n = rows.length;
+  return el('div', { class: 'list' }, labels.map(([c, t]) => { const k = rows.filter((x) => String(x[key]) === String(c)).length;
+    return el('div', { class: 'row barrow' + (k ? '' : ' zero') }, [el('div', { class: 'main' }, [el('div', { text: t }), el('div', { class: 'bar' }, el('i', { class: 'w' + (n ? Math.round(20 * k / n) : 0) }))]),
+      el('b', { class: 'num', text: String(k) }), el('span', { class: 'sub pc', text: n ? Math.round(100 * k / n) + '%' : '' })]); }));
+}
+function descRow(label, dsc, unit) {
+  return el('div', { class: 'row' }, [el('div', { class: 'main' }, [el('div', { text: label }), el('span', { class: 'sub', text: dsc.n ? 'n ' + dsc.n + ' | mean ' + f2(dsc.mean) + ' \u00b1 ' + f2(dsc.sd) + ' | range ' + f1(dsc.min) + ' to ' + f1(dsc.max) : 'no answers yet' })]),
+    el('b', { class: 'num wide', text: dsc.n ? f1(dsc.median) + (unit || '') : '' }), el('span', { class: 'sub pc wide', text: dsc.n ? '(' + f1(dsc.q1) + ' to ' + f1(dsc.q3) + ')' : '' })]);
+}
+function scatterSvg(xs, ys, xl, yl) {
+  const P = []; for (let i = 0; i < xs.length; i++) if (xs[i] !== '' && ys[i] !== '' && !isNaN(Number(xs[i])) && !isNaN(Number(ys[i]))) P.push([Number(xs[i]), Number(ys[i])]);
+  const W = 320, H = 200, L = 36, B = 28, xmax = Math.max(1, ...P.map((p) => p[0])), X = (v) => L + (W - L - 8) * v / xmax, Y = (v) => H - B - (H - B - 8) * (v - 1) / 4;
+  let g = '<svg class="scat" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + yl + ' against ' + xl + '">';
+  g += '<line x1="' + L + '" y1="' + (H - B) + '" x2="' + (W - 4) + '" y2="' + (H - B) + '" class="ax"/><line x1="' + L + '" y1="6" x2="' + L + '" y2="' + (H - B) + '" class="ax"/>';
+  [1, 2, 3, 4, 5].forEach((v) => { g += '<text x="' + (L - 6) + '" y="' + (Y(v) + 4) + '" class="tk" text-anchor="end">' + v + '</text>'; });
+  [0, 0.25, 0.5, 0.75, 1].forEach((f) => { const v = Math.round(xmax * f * 10) / 10; g += '<text x="' + X(v) + '" y="' + (H - B + 14) + '" class="tk" text-anchor="middle">' + v + '</text>'; });
+  P.forEach((p) => { g += '<circle cx="' + X(p[0]).toFixed(1) + '" cy="' + Y(p[1]).toFixed(1) + '" r="4" class="pt"/>'; });
+  g += '<text x="' + ((W + L) / 2) + '" y="' + (H - 2) + '" class="lb" text-anchor="middle">' + xl + ' (hours a day)</text></svg>';
+  const d = el('div', { class: 'scatbox' }); d.innerHTML = g; return d;
+}
+function seg(key, opts, cur, onpick) { return el('div', { class: 'ftabs' }, opts.map(([v, t]) => el('button', { type: 'button', class: 'ftab' + (cur === v ? ' on' : ''), 'data-v': v, 'data-k': key, onclick: () => onpick(v) }, t))); }
+function dataScreen() {
+  if (!T.ds) { if (!T.dsBusy) loadData(); return [el('div', { class: 'card empty', text: 'Loading the data...' })]; }
+  if (T.ds.err) return [el('div', { class: 'card empty' }, [el('p', { text: T.ds.err }), el('button', { type: 'button', class: 'btn primary', onclick: () => { T.ds = null; draw(); } }, 'Try again')])];
+  const o = T.dopt = T.dopt || { who: 'all', flagged: true, method: 'spearman', x: 'q5b_dev_total', y: 'cl_mean' };
+  const set = (k, v) => { o[k] = v; draw(); };
+  const rows = dsRows(), n = rows.length, L = T.ds.labels, kids = [];
+  const allN = T.ds.rows.length;
+  kids.push(el('h2', { text: 'Which answers' }), el('div', { class: 'card' }, [
+    seg('who', [['all', 'All'], ['main', 'Main'], ['pilot', 'Pilot']], o.who, (v) => set('who', v)),
+    seg('flagged', [['1', 'Keep flagged'], ['0', 'Leave out flagged']], o.flagged ? '1' : '0', (v) => set('flagged', v === '1')),
+    el('p', { class: 'muted small', id: 'dn', text: 'Analysing ' + n + ' of ' + allN + ' responses (target ' + T.ds.target + '). Debug answers are never included.' })]));
+  if (n < 4) { kids.push(el('div', { class: 'card empty', text: 'Statistics appear once at least 4 responses are in this selection.' })); return kids; }
+  // Objective 1
+  kids.push(el('h2', { text: 'Objective 1: Screen time' }));
+  kids.push(el('div', { class: 'gtitle', text: 'Total screen time a day (self-report)' }), catBars(rows, 'q1_total', L.q1_total || []));
+  kids.push(el('div', { class: 'gtitle', text: 'Non-academic screen time' }), catBars(rows, 'nonacad_excess', [[0, 'Normal (2 hours or less)'], [1, 'Excessive (more than 2 hours)']]));
+  kids.push(el('div', { class: 'gtitle', text: 'Academic screen time a day (self-report)' }), catBars(rows, 'q3_acad', L.q3_acad || []));
+  kids.push(el('div', { class: 'gtitle', text: 'Screen use in bed' }), catBars(rows, 'q4_bed', L.q4_bed || []));
+  kids.push(el('div', { class: 'gtitle', text: 'From the phone, hours a day: median (IQR)' }), el('div', { class: 'list' }, [
+    descRow('Total', STATS.describe(col(rows, 'q5b_dev_total')), ' h'), descRow('Academic apps', STATS.describe(col(rows, 'q5a_dev_acad')), ' h'), descRow('Non-academic (total minus academic)', STATS.describe(col(rows, 'q5c')), ' h')]));
+  // Objectives 2 and 3
+  kids.push(el('h2', { text: 'Objectives 2 and 3: Training quality' }));
+  const aCl = STATS.alpha([...Array(14)].map((_, i) => col(rows, 'cl' + (i + 1)))), aTs = STATS.alpha([...Array(7)].map((_, i) => col(rows, 'ts' + (i + 1))));
+  kids.push(el('div', { class: 'gtitle', text: 'Mean scores (1 to 5): median (IQR)' }), el('div', { class: 'list' }, [
+    descRow('Clinical learning and supervision', STATS.describe(col(rows, 'cl_mean'))), descRow('Training satisfaction', STATS.describe(col(rows, 'ts_mean')))]),
+    el('p', { class: 'muted small pad', text: 'Cronbach\u2019s alpha: clinical learning and supervision ' + f2(aCl.alpha) + ' (14 items), training satisfaction ' + f2(aTs.alpha) + ' (7 items).' }));
+  kids.push(el('div', { class: 'gtitle', text: 'Correlation with phone screen time' }), seg('method', [['spearman', 'Spearman'], ['pearson', 'Pearson']], o.method, (v) => set('method', v)));
+  const X = [['q5b_dev_total', 'Total'], ['q5a_dev_acad', 'Academic'], ['q5c', 'Non-academic']], Yv = [['cl_mean', 'Clinical learning'], ['ts_mean', 'Training satisfaction']];
+  const tbl = el('table', { class: 'stab', id: 'corr' }, [el('tr', {}, [el('th', { text: 'Phone hours' })].concat(Yv.map(([, t]) => el('th', { text: t }))))].concat(X.map(([xk, xt]) =>
+    el('tr', {}, [el('td', { text: xt })].concat(Yv.map(([yk]) => { const c = STATS.correlate(col(rows, xk), col(rows, yk), o.method);
+      return el('td', { class: c.p < 0.05 ? 'sig' : '' }, c.r === undefined ? 'too few' : [el('b', { text: (o.method === 'spearman' ? '\u03c1 ' : 'r ') + f2(c.r) }), el('br'), el('small', { text: '95% CI ' + f2(c.lo) + ' to ' + f2(c.hi) }), el('br'), el('small', { text: fmtP(c.p) + ', n ' + c.n })]); }))))));
+  kids.push(el('div', { class: 'card tight' }, tbl));
+  kids.push(el('div', { class: 'gtitle', text: 'Scatter' }), el('div', { class: 'card' }, [
+    seg('x', X.map(([k, t]) => [k, t]), o.x, (v) => set('x', v)), seg('y', [['cl_mean', 'Clinical learning'], ['ts_mean', 'Satisfaction']], o.y, (v) => set('y', v)),
+    scatterSvg(col(rows, o.x), col(rows, o.y), (X.filter((x) => x[0] === o.x)[0] || ['', ''])[1], o.y === 'cl_mean' ? 'Clinical learning' : 'Training satisfaction')]));
+  const cats = (L.q1_total || []).map(([c, t]) => [t, rows.filter((x) => String(x.q1_total) === String(c))]);
+  const kwC = STATS.kruskal(cats.map(([, g]) => col(g, 'cl_mean'))), kwT = STATS.kruskal(cats.map(([, g]) => col(g, 'ts_mean')));
+  kids.push(el('div', { class: 'gtitle', text: 'Scores by self-reported total screen time' }), el('div', { class: 'card tight' }, el('table', { class: 'stab' }, [
+    el('tr', {}, [el('th', { text: 'Total a day' }), el('th', { text: 'n' }), el('th', { text: 'Clinical learning median' }), el('th', { text: 'Satisfaction median' })])].concat(cats.map(([t, g]) =>
+      el('tr', {}, [el('td', { text: t }), el('td', { text: String(g.length) }), el('td', { text: g.length ? f2(STATS.describe(col(g, 'cl_mean')).median) : '' }), el('td', { text: g.length ? f2(STATS.describe(col(g, 'ts_mean')).median) : '' })]))).concat([
+      el('tr', {}, [el('td', { text: 'Kruskal-Wallis' }), el('td', { text: '' }), el('td', { text: kwC.H === undefined ? 'too few' : 'H ' + f2(kwC.H) + ', ' + fmtP(kwC.p) }), el('td', { text: kwT.H === undefined ? 'too few' : 'H ' + f2(kwT.H) + ', ' + fmtP(kwT.p) })])]))));
+  // Subgroups
+  kids.push(el('h2', { text: 'Subgroups' }));
+  [['gender', 'Gender'], ['pgy', 'Year of residency'], ['program', 'Programme'], ['dept', 'Department']].forEach(([k, t]) => {
+    const gs = (L[k] || []).map(([c, lab]) => [lab, rows.filter((x) => String(x[k]) === String(c))]).filter(([, g]) => g.length);
+    const kc = STATS.kruskal(gs.map(([, g]) => col(g, 'cl_mean'))), kt = STATS.kruskal(gs.map(([, g]) => col(g, 'ts_mean')));
+    kids.push(el('div', { class: 'gtitle', text: t }), el('div', { class: 'card tight' }, el('table', { class: 'stab' }, [el('tr', {}, [el('th', { text: '' }), el('th', { text: 'n' }), el('th', { text: 'Phone total h' }), el('th', { text: 'Clinical learning' }), el('th', { text: 'Satisfaction' })])]
+      .concat(gs.map(([lab, g]) => el('tr', {}, [el('td', { text: lab }), el('td', { text: String(g.length) }), el('td', { text: f1(STATS.describe(col(g, 'q5b_dev_total')).median) }), el('td', { text: f2(STATS.describe(col(g, 'cl_mean')).median) }), el('td', { text: f2(STATS.describe(col(g, 'ts_mean')).median) })])))
+      .concat(gs.length > 1 ? [el('tr', {}, [el('td', { text: 'Kruskal-Wallis p' }), el('td', { text: '' }), el('td', { text: '' }), el('td', { text: kc.p === undefined ? 'too few' : fmtP(kc.p) }), el('td', { text: kt.p === undefined ? 'too few' : fmtP(kt.p) })])] : []))));
+  });
+  // Export
+  kids.push(el('h2', { text: 'Take the data away' }), el('button', { type: 'button', class: 'btn primary block', id: 'csv', onclick: () => exportCsv(rows) }, 'Share these ' + n + ' responses as CSV (no names)'),
+    el('p', { class: 'muted small pad', text: 'Medians are shown with the interquartile range (type 7 quantiles; SPSS uses a slightly different rule). Spearman confidence intervals use Fisher z with SE \u221a(1.06/(n\u22123)). p values are not adjusted for the number of tests. This is a running look at the data; run the final analysis in SPSS from the Sheet export.' }));
+  return kids;
+}
+async function exportCsv(rows) {
+  const keys = T.ds.keys.concat(['q5c']), esc = (v) => { const t = String(v === undefined || v === null ? '' : v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const text = [keys.join(',')].concat(rows.map((x) => keys.map((k) => esc(x[k])).join(','))).join('\r\n') + '\r\n';
+  const file = new File([text], 'STS data ' + new Date().toISOString().slice(0, 10) + '.csv', { type: 'text/csv' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: file.name }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  const url = URL.createObjectURL(file), a = el('a', { href: url, download: file.name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
 // ---------------------------------------------------------------- filled forms: consent + proforma as each trainee filled them
 // The list comes from the Sheet when the Links tab opens; the pages (with names) are fetched only when printing and
 // are not kept on the phone afterwards.
@@ -181,6 +287,7 @@ function formsBlock(d) {
   const box = el('div', { class: 'card fcard', id: 'forms' }, [el('div', { class: 'fhead' }, [el('b', { text: 'Filled forms' }),
     el('span', { class: 'muted small', text: 'Consent form and proforma together, as filled in by each trainee' })])]);
   const list = T.forms;
+  if (!list && T.formsErr) { box.append(el('p', { class: 'err small', id: 'formserr', text: T.formsErr })); box.append(el('button', { type: 'button', class: 'btn small', onclick: () => { T.formsErr = ''; drawForms(); } }, 'Try again')); return box; }
   if (!list) { box.append(el('p', { class: 'muted small', text: 'Loading the list...' })); if (!T.formsBusy) loadForms(); return box; }
   if (!list.length) { box.append(el('p', { class: 'muted small', text: 'No responses yet. Answers from the debug survey are never listed here.' })); return box; }
   const pil = list.filter((x) => x[2]).length, f = T.ff || 'all';
@@ -209,7 +316,7 @@ function formsBlock(d) {
 function drawForms() { const old = document.getElementById('forms'); if (old && T.data) old.replaceWith(formsBlock(T.data)); }
 async function loadForms() {
   T.formsBusy = true;
-  try { const r = await post({ op: 'forms', token: LS.get('stspi-token') }, 30000); T.forms = r && r.ok ? r.list : []; if (r && !r.ok) toast(r.error || 'Could not load the list'); }
+  try { const r = await post({ op: 'forms', token: LS.get('stspi-token') }, 30000); T.forms = r && r.ok ? r.list : null; T.formsErr = r && !r.ok ? (OLD_SHEET(r, '2.9') || r.error || 'Could not load the list.') : ''; }
   catch (e) { T.forms = null; toast('No signal: could not load the forms list'); }
   T.formsBusy = false; if (T.tab === 'links') drawForms();
 }
@@ -276,7 +383,7 @@ function confirmOff() {
   m.hidden = false;
 }
 
-function go(t) { if (t === 'links') T.forms = null; T.tab = t; draw(); window.scrollTo(0, 0); }
+function go(t) { if (t === 'links') T.forms = null; if (t === 'data') T.ds = null; T.tab = t; draw(); window.scrollTo(0, 0); }
 function draw() {
   const root = document.getElementById('root');
   if (!LS.get('stspi-token')) { root.replaceChildren(connectScreen()); return; }
@@ -288,8 +395,8 @@ function draw() {
   const tb = d && d.test ? el('div', { class: 'testbar', text: 'TEST copy: practice only' }) : null;
   const body = !d ? [el('div', { class: 'card empty' }, [el('p', { text: T.busy ? 'Loading the dashboard...' : (T.err || 'Tap the update button at the top.') }),
       T.busy ? null : el('button', { type: 'button', class: 'btn primary', id: 'retryload', onclick: () => refresh() }, 'Try again')])]
-    : T.tab === 'links' ? linksScreen(d) : T.tab === 'flags' ? flagsScreen(d) : T.tab === 'settings' ? settingsScreen(d) : homeScreen(d);
-  const tabs = [['home', 'Home', 'home'], ['links', 'Links', 'link'], ['flags', 'Flags', 'flag'], ['settings', 'Settings', 'settings']];
+    : T.tab === 'data' ? dataScreen() : T.tab === 'links' ? linksScreen(d) : T.tab === 'flags' ? flagsScreen(d) : T.tab === 'settings' ? settingsScreen(d) : homeScreen(d);
+  const tabs = [['home', 'Home', 'home'], ['data', 'Data', 'chart'], ['links', 'Links', 'link'], ['flags', 'Flags', 'flag'], ['settings', 'Settings', 'settings']];
   const nav = el('nav', { class: 'bnav' }, tabs.map(([id, lbl, ic]) => el('button', { type: 'button', class: 'bn' + (T.tab === id ? ' on' : ''), 'data-tab': id, onclick: () => go(id) },
     [icon(ic), el('span', { class: 'lbl', text: lbl }), id === 'flags' && d && d.flags.length ? el('i', { class: 'badge', text: String(d.flags.length) }) : null])));
   root.replaceChildren(top, st, tb || '', el('main', {}, body), nav);

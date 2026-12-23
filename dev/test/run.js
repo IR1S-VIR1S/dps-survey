@@ -219,6 +219,10 @@ function piFormsChecks(key) {
   ok(sm.flags.length > 0 && sm.flags.every((f) => /^STS-/.test(f[0])), 'summary lists flags by response number');
   ok(!/Ayesha|Hira|Bilal|3001234567|0300/.test(JSON.stringify(sm)), 'summary never holds names or mobile numbers');
   piFormsChecks(key);
+  eq(call({ op: 'data', token: 'f'.repeat(48) }).code, 'auth', 'data refused without the PI key');
+  const dt = call({ op: 'data', token: key });
+  ok(dt.ok && dt.rows.length === rows('RESPONSES').length && dt.keys.indexOf('cl_mean') >= 0 && dt.keys.indexOf('q5b_dev_total') >= 0 && dt.labels.dept && dt.labels.q1_total, 'data feed: every response with scores and code labels');
+  ok(['p_name', 'p_phone', 'device', 'rid', 'con_read'].every((k) => dt.keys.indexOf(k) < 0) && !/Ayesha|Hira|Bilal|0300\d/.test(JSON.stringify(dt.rows)), 'data feed holds no names, numbers or phone ids');
   S.user = 'other@x.org'; S.ui.alerts.length = 0; G('menuPhone()'); ok(/Not allowed/.test(S.ui.alerts.pop().title), 'only the PI gets the app link');
   G('menuPhoneOff()'); ok(/Not allowed/.test(S.ui.alerts.pop().title), 'only the PI can disconnect phones'); S.user = PI;
   S.ui.alerts.length = 0; S.ui.okcancel = ['cancel']; G('menuPhoneOff()'); ok(call({ op: 'pi', token: key }).ok, 'Cancel keeps the link working');

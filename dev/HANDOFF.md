@@ -1,5 +1,12 @@
 # HANDOFF: PG survey repository
 
+## 23 Dec 2026: version 3.0 (script), page build ef8c431ea498: Data tab
+- New bottom tab Data (Home, Data, Links, Flags, Settings). op data sends every response's answers and scores with code labels, without names, numbers, consent ticks or phone ids.
+- Shown, for All / Main / Pilot and with flagged responses kept or left out: objective 1 (self-report categories for total, non-academic, academic, bedtime; phone hours total, academic, non-academic as median (IQR) and mean +/- SD); objectives 2 and 3 (mean scores, Cronbach's alpha, Spearman or Pearson correlations of phone hours with both scores with 95% CI and p, scatter, scores by self-reported total category with Kruskal-Wallis); subgroups by gender, PGY, programme, department; CSV share of the selection.
+- dev/src/stats.js (no libraries) checked against SciPy 1.18 by dev/test/stats_check.py: 10/10 (Spearman, Pearson with CI, Kruskal-Wallis, alpha, median, SD).
+- The PI app now says when the Sheet is too old for a feature (forms need 2.9, Data needs 3.0). PI saw the pilot count on Home but no forms: most likely the Sheet had not yet installed 2.8.
+- run.js 217/217, e2e 175/175.
+
 ## 23 Dec 2026: version 2.9 (script), page build bb3376db1def
 - PI could not find the pilot responses in the forms list. List now reloads every time Links opens (it was kept from the first visit), shows the trainee name and a pilot label, has All / Pilot / Main tabs with counts and a search box; Print all becomes "Print these" for the current filter. op forms list adds the name.
 - run.js 214/214, e2e 169/169.

@@ -192,3 +192,16 @@ main h2.confh { background: #3b2a6b; color: #fff; }
 .frow .chip { margin-left: 8px; vertical-align: middle; }
 .chip.pend { background: #e8eefb; color: #2f4a96; }
 @media (prefers-color-scheme: dark) { .chip.pend { background: #1a2442; color: #aebff0; } }
+
+/* Data tab */
+.gtitle { font-weight: 800; color: var(--brand-ink); margin: 14px 4px 6px; }
+.card.tight { padding: 6px; overflow-x: auto; }
+.stab { width: 100%; border-collapse: collapse; font-size: 13px; }
+.stab th { text-align: left; color: var(--muted); font-weight: 700; padding: 6px; border-bottom: 1px solid var(--line); }
+.stab td { padding: 6px; border-bottom: 1px solid var(--line); vertical-align: top; } .stab tr:last-child td { border-bottom: 0; }
+.stab td.sig b { color: var(--brand-ink); } .stab small { color: var(--muted); }
+.barrow .num.wide { min-width: 44px; } .barrow .pc.wide, .row .pc.wide { min-width: 84px; text-align: right; }
+.scatbox { margin-top: 6px; } .scat { width: 100%; height: auto; display: block; }
+.scat .ax { stroke: var(--muted); stroke-width: 1; } .scat .tk, .scat .lb { fill: var(--muted); font-size: 10px; } .scat .pt { fill: #0e5e5a; fill-opacity: .7; }
+@media (prefers-color-scheme: dark) { .scat .pt { fill: #6fcfc3; } }
+.card p.err, .fcard .err { color: var(--bad-ink); font-weight: 600; }

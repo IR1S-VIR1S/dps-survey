@@ -368,6 +368,23 @@ let phoneNo = 1000000;
     await p.locator('#printall').click(); await p.waitForFunction(() => window.__printed === 2);
     const allp = await p.evaluate(() => window.__paper);
     ok((allp.match(/Proforma for Data Collection/g) || []).length === nResp && (allp.match(/Participant Consent Form/g) || []).length === nResp, 'Print all: every response, consent then proforma');
+    // Data tab
+    await p.locator('.bn[data-tab="data"]').click(); await p.waitForSelector('#corr');
+    const dtxt = await p.locator('main').innerText();
+    ok(new RegExp('Analysing ' + nResp + ' of ' + nResp).test(dtxt) && /Objective 1: Screen time/i.test(dtxt) && /Objectives 2 and 3/i.test(dtxt) && /Cronbach/.test(dtxt), 'Data tab: selection, objective 1, objectives 2 and 3, alpha');
+    ok(await p.locator('#corr td').count() === 9 && /\u03c1 /.test(await p.locator('#corr').textContent()) && /95% CI/.test(await p.locator('#corr').textContent()), 'correlation table: 3 screen time measures x 2 scores, Spearman with CI and p');
+    ok(!/Ayesha|Hira|Bilal|Kiran|0300\d/.test(dtxt), 'Data tab shows no names or numbers');
+    await shot(p, '37-pi-data', true);
+    await p.locator('.ftab[data-k="method"][data-v="pearson"]').click();
+    ok(/r /.test(await p.locator('#corr').textContent()) && !/\u03c1/.test(await p.locator('#corr').textContent()), 'switch to Pearson');
+    await p.locator('.ftab[data-k="who"][data-v="pilot"]').click();
+    ok(/Analysing [0-9]+ of/.test(await p.locator('#dn').textContent()) && new RegExp('Analysing ' + rows('RESPONSES').filter((r) => String(r.pilot) === '1').length + ' of').test(await p.locator('#dn').textContent()), 'Pilot only narrows the selection');
+    await p.locator('.ftab[data-k="who"][data-v="all"]').click(); await p.waitForSelector('#csv');
+    await p.evaluate(() => { navigator.canShare = () => true; navigator.share = async (d) => { window.__csv = await d.files[0].text(); }; });
+    await p.locator('#csv').click(); await p.waitForFunction(() => !!window.__csv);
+    const csvT = await p.evaluate(() => window.__csv);
+    ok(csvT.split('\r\n')[0].startsWith('response_id,pilot') && csvT.trim().split('\r\n').length === nResp + 1 && !/p_name|Ayesha/.test(csvT), 'CSV share: header and one row per response, no names');
+    await p.locator('.bn[data-tab="links"]').click(); await p.waitForSelector('#forms .frow');
     // pilot filter and search
     const nPil = rows('RESPONSES').filter((r) => String(r.pilot) === '1').length;
     ok(new RegExp('Pilot \\(' + nPil + '\\)').test(await p.locator('.ftab[data-f="pilot"]').textContent()) && nPil > 0, 'Pilot tab shows the pilot count (' + nPil + ')');
