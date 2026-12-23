@@ -2,7 +2,7 @@
 // DPS_Survey.gs, so this page and the workbook can never disagree. A link with &pilot=1 marks answers as pilot; &debug=1 sends test answers to the DEBUG tab only. Answers stay on this phone only until they are
 // sent; nothing is kept after a successful send except a mark that this phone has answered.
 'use strict';
-const BUILD_ID = '039acd57a888';
+const BUILD_ID = '51634761dad3';
 
 // ---------------------------------------------------------------- storage (every key starts with sts-; dps- keys of the old survey are ignored)
 const LS = {
@@ -23,7 +23,17 @@ const API = () => 'https://script.google.com/macros/s/' + D + '/exec';
 const hex = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => ('0' + b.toString(16)).slice(-2)).join('');
 function device() { let d = LS.get('sts-dev'); if (!/^[0-9a-f]{32}$/.test(d || '')) { d = hex(16); LS.set('sts-dev', d); } return d; }
 
-const STEPS = ['screen', 'consent', 's1', 's2', 's3', 's4', 's5', 'review'];
+const STEPS = ['screen', 'consent', 's1', 's2', 's3', 's4', 's4b', 's5', 'review'];
+// Section 4 question 5 (reading the phone's own screen time) has its own screen, 's4b', with step-by-step help.
+const PHONE_KEYS = ['q5a_dev_acad', 'q5b_dev_total'];
+const secOf = (f) => (PHONE_KEYS.indexOf(f.key) >= 0 ? 's4b' : f.sec);
+const valSec = (step) => (step === 's4b' ? 's4' : step);
+// Checks for one screen: the shared section check, kept to the questions on this screen.
+function stepErrors(step, c) {
+  const all = validate_(clean_(T.a, c), c, valSec(step)), e = {};
+  Object.keys(all).forEach((k) => { const f = fieldOf_(k); if (!f || secOf(f) === step) e[k] = all[k]; });
+  return e;
+}
 const T = { cfg: jget(K('cfg')) || { names: false, live: true, test: false }, a: {}, step: 0, started: null, errors: {}, screen: 'form', msg: '', busy: false, result: null };
 const draft = jget(K('draft'));
 if (draft && draft.a) { T.a = draft.a; T.step = Math.min(Math.max(0, draft.step | 0), STEPS.length - 1); T.started = draft.started || null; }
@@ -104,6 +114,33 @@ function many(f) {
       } }, t);
   }));
 }
+// Department and year of residency: a drop-down button that opens a pick list over the page. Tapping an option
+// chooses it; tapping outside the list (or Back on Android) closes it and leaves the screen as it was.
+const DROP_KEYS = ['dept', 'pgy'];
+function closeDrop(fromBack) {
+  const d = document.getElementById('ddback'); if (!d) return;
+  d.remove(); document.removeEventListener('keydown', dropKey);
+  if (fromBack !== true && history.state && history.state.dd) history.back();   // drop the history step the list added
+}
+window.addEventListener('popstate', () => closeDrop(true));                       // phone Back button closes the list
+function dropKey(e) { if (e.key === 'Escape') closeDrop(); }
+function openDrop(f) {
+  closeDrop();
+  const back = el('div', { class: 'ddback', id: 'ddback', onclick: (e) => { if (e.target === back) closeDrop(); } });
+  const sheet = el('div', { class: 'ddsheet', role: 'listbox', 'aria-label': f.label }, [el('h3', { text: f.label })].concat(f.codes.map(([c, t]) => {
+    const on = String(T.a[f.key]) === String(c);
+    return el('button', { type: 'button', class: 'ddopt' + (on ? ' on' : ''), role: 'option', 'aria-selected': on ? 'true' : 'false', 'data-v': String(c),
+      onclick: () => { closeDrop(); setVal(f.key, c); rerender(); const b = document.getElementById('dd-' + f.key); if (b) b.focus(); } }, el('span', { text: t }));
+  })));
+  back.append(sheet); document.body.append(back);
+  try { history.pushState({ dd: 1 }, ''); } catch (e) { /* ignore */ }
+  document.addEventListener('keydown', dropKey);
+  const cur = sheet.querySelector('.ddopt.on'); if (cur) cur.scrollIntoView({ block: 'center' });
+}
+function dropdown(f) {
+  const cur = f.codes.filter(([c]) => String(T.a[f.key]) === String(c))[0];
+  return el('button', { type: 'button', class: 'ddbtn' + (cur ? '' : ' empty'), id: 'dd-' + f.key, 'aria-haspopup': 'listbox', onclick: () => openDrop(f) }, el('span', { text: cur ? cur[1] : 'Choose...' }));
+}
 function field(f) {
   if (f.type === 'likert') return likert(f);
   if (f.type === 'tick') {
@@ -113,7 +150,7 @@ function field(f) {
         onclick: () => { setVal(f.key, on ? '' : 1); rerender(); } }, [el('span', { class: 'box', 'aria-hidden': 'true' }), el('span', { text: f.label })]),
       errBox(f.key)]);
   }
-  const body = f.type === 'one' ? choiceList(f) : f.type === 'many' ? many(f) : input(f);
+  const body = f.type === 'one' ? (DROP_KEYS.indexOf(f.key) >= 0 ? dropdown(f) : choiceList(f)) : f.type === 'many' ? many(f) : input(f);
   return el('div', { class: 'card' + (T.errors[f.key] ? ' bad' : ''), id: 'f-' + f.key }, [
     el('label', { class: 'lab', for: f.type === 'one' || f.type === 'many' ? null : 'i-' + f.key, text: f.label }),
     f.hint ? el('div', { class: 'hint', text: f.hint }) : null, body, errBox(f.key)]);
@@ -153,14 +190,100 @@ function consentScreen() {
   kids.push(el('button', { type: 'button', class: 'btn ghost block printbtn', id: 'printform', onclick: () => printForm(consentValues()) }, 'Print or save this form'));
   return kids;
 }
+// ---------------------------------------------------------------- Section 4, question 5: read your phone's record
+const IS_IPHONE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const PHONE_STEPS = {
+  iphone: [
+    ['Open ', el('b', { text: 'Settings' }), ' and tap ', el('b', { text: 'Screen Time' }), '.'],
+    ['Tap ', el('b', { text: 'See All App & Website Activity' }), ' (on older iPhones: See All Activity).'],
+    ['At the top, tap ', el('b', { text: 'Week' }), '.'],
+    ['Box b: type the ', el('b', { text: 'Daily Average' }), ' shown at the top.'],
+    ['Box a: scroll down to ', el('b', { text: 'Most Used' }), ' and add up the times of your study and work apps. These are totals for the week, so use ', el('b', { text: 'Week total \u00f7 7' }), ' under the box.']
+  ],
+  android: [
+    ['Open ', el('b', { text: 'Settings' }), ' and tap ', el('b', { text: 'Digital Wellbeing & parental controls' }), ' (Samsung: Digital Wellbeing and parental controls).'],
+    ['Tap the chart (or ', el('b', { text: 'Dashboard' }), ') to see the last 7 days.'],
+    ['Box b: if your phone shows a daily average, type it. If not, add up the 7 days and use ', el('b', { text: 'Week total \u00f7 7' }), '.'],
+    ['Box a: tap each of the last 7 days, add up your study and work apps in the app list, then use ', el('b', { text: 'Week total \u00f7 7' }), '.']
+  ]
+};
+// A short looping demo of where to find the numbers: a drawn phone (no real screenshots or logos) that steps through
+// the screens, with a tap mark and a caption for each step. 4 steps, 3 seconds each; still frames if motion is reduced.
+const DEMO = {
+  iphone: [
+    { title: 'Settings', rows: ['Notifications', 'Focus', ['Screen Time', 'tap']], cap: 'Settings \u203a Screen Time' },
+    { title: 'Screen Time', big: '5h 12m', bars: [3, 5, 4, 6, 5, 7, 4], rows: [['See All App & Website Activity', 'tap']], cap: 'See All App & Website Activity' },
+    { title: 'Activity', seg: ['Week', 'Day'], bars: [5, 6, 4, 7, 5, 6, 5], rows: ['Daily Average'], cap: 'Tap Week' },
+    { title: 'Activity: Week', avg: ['Daily Average', '5h 12m', 'b'], rows: [['PDF reader  6h', 'a'], ['Learning app  4h 30m', 'a'], 'Social app  9h'], cap: 'b = Daily Average.  a = study apps \u00f7 7' }
+  ],
+  android: [
+    { title: 'Settings', rows: ['Apps', 'Battery', ['Digital Wellbeing & parental controls', 'tap']], cap: 'Settings \u203a Digital Wellbeing' },
+    { title: 'Digital Wellbeing', ring: '5 h 12 min', rows: [['Tap the chart', 'tap']], cap: 'Tap the chart (Dashboard)' },
+    { title: 'Dashboard', bars: [5, 6, 4, 7, 5, 6, 5], days: true, rows: [['Each of the last 7 days', 'tap']], cap: 'Look at the last 7 days' },
+    { title: 'Dashboard: apps', avg: ['Daily average (if shown)', '5 h 12 min', 'b'], rows: [['PDF reader  50 min', 'a'], ['Learning app  40 min', 'a'], 'Social app  1 h 20 min'], cap: 'b = daily average.  a = study apps, 7 days \u00f7 7' }
+  ]
+};
+function demoSlide(d, i) {
+  const kids = [el('div', { class: 'dtop', text: d.title })];
+  if (d.seg) kids.push(el('div', { class: 'dseg' }, d.seg.map((x, j) => el('span', { class: j === 0 ? 'on tapme' : '', text: x }))));
+  if (d.big) kids.push(el('div', { class: 'dbig', text: d.big }));
+  if (d.ring) kids.push(el('div', { class: 'dring tapme' }, el('span', { text: d.ring })));
+  if (d.avg) kids.push(el('div', { class: 'davg mark-' + d.avg[2] }, [el('small', { text: d.avg[0] }), el('b', { text: d.avg[1] }), el('i', { class: 'tagb', text: d.avg[2] })]));
+  if (d.bars) kids.push(el('div', { class: 'dbars' }, d.bars.map((h) => el('i', { class: 'b' + h }))));
+  if (d.days) kids.push(el('div', { class: 'ddays' }, 'MTWTFSS'.split('').map((x) => el('span', { text: x }))));
+  kids.push(el('div', { class: 'drows' }, d.rows.map((r) => {
+    const t = Array.isArray(r) ? r[0] : r, mark = Array.isArray(r) ? r[1] : '';
+    return el('div', { class: 'drow' + (mark === 'tap' ? ' tapme' : '') + (mark === 'a' ? ' mark-a' : '') }, [el('span', { text: t }), mark === 'a' ? el('i', { class: 'taga', text: 'a' }) : el('em', { text: '\u203a' })]);
+  })));
+  return el('div', { class: 'dslide s' + i }, kids);
+}
+function phoneDemo(which) {
+  const steps = DEMO[which];
+  return el('div', { class: 'demo', role: 'img', 'aria-label': 'Animation: ' + steps.map((d) => d.cap).join(', then ') }, [
+    el('div', { class: 'dphone' }, [el('div', { class: 'dnotch' }), el('div', { class: 'dscreen' }, steps.map(demoSlide)), el('div', { class: 'dfinger' })]),
+    el('ol', { class: 'dcaps' }, steps.map((d, i) => el('li', { class: 'c' + i, text: d.cap })))
+  ]);
+}
+function weekHelper(key) {
+  const open = !!(T.wk && T.wk[key]);
+  if (!open) return el('button', { type: 'button', class: 'linkbtn', id: 'wk-' + key, onclick: () => { T.wk = Object.assign({}, T.wk, { [key]: true }); rerender(); } }, 'My phone shows a total for the week: Week total \u00f7 7');
+  const inp = el('input', { id: 'wki-' + key, class: 'inp', type: 'text', inputmode: 'decimal', placeholder: 'Week total, e.g. 24:30', autocomplete: 'off' });
+  const msg = el('div', { class: 'hint', id: 'wkm-' + key });
+  const use = () => {
+    const h = hours_(inp.value);
+    if (isNaN(h) || h < 0 || h > 168) { msg.textContent = 'Type the week total in hours, for example 24.5 or 24:30.'; return; }
+    setVal(key, String(Math.round((h / 7) * 100) / 100));
+    T.wk = Object.assign({}, T.wk, { [key]: false }); rerender();
+  };
+  return el('div', { class: 'wkbox' }, [el('div', { class: 'inrow' }, [inp, el('button', { type: 'button', class: 'btn ghost small', id: 'wkgo-' + key, onclick: use }, '\u00f7 7')]), msg]);
+}
+function phoneScreen() {
+  const which = T.os || (IS_IPHONE ? 'iphone' : 'android');
+  const tab = (id, label) => el('button', { type: 'button', class: 'choice' + (which === id ? ' on' : ''), 'data-os': id, onclick: () => { T.os = id; rerender(); } }, label);
+  const kids = [el('h1', { text: 'Section 4: Screen time (continued)' }),
+    el('div', { class: 'card info' }, [el('p', {}, [el('b', { text: '5. Your phone keeps its own record of your screen time. ' }), 'Open it now and copy two numbers from the past 7 days.']),
+      el('div', { class: 'ostabs' }, [tab('iphone', 'iPhone'), tab('android', 'Android')]),
+      phoneDemo(which),
+      el('ol', { class: 'psteps' }, PHONE_STEPS[which].map((parts) => el('li', {}, parts.map((x) => (x.nodeType ? x.cloneNode(true) : x))))),
+      el('p', { class: 'muted', text: 'Hours a day. 1 hour 30 minutes = 1.5, or type 1:30.' })])];
+  const box = (key, letter, label) => {
+    const f = Object.assign({}, fieldOf_(key), { label: letter + ') ' + label, hint: '' });
+    const card = field(f); card.append(weekHelper(key)); return card;
+  };
+  kids.push(box('q5a_dev_acad', 'a', 'Academic / work-related apps (PDF readers, learning platforms, medical-education apps, EMR-related apps, productivity tools used for study or clinical work)'));
+  kids.push(box('q5b_dev_total', 'b', 'Total screen time ("Daily Average" or "Total Screen Time")'));
+  return kids;
+}
+
 function sectionScreen(sec) {
   if (sec === 'consent') return consentScreen();
+  if (sec === 's4b') return phoneScreen();
   const s = SECTIONS.filter((x) => x.id === sec)[0];
   const kids = [el('h1', { text: s.title })];
   if (sec === 'screen') kids.push(el('p', { class: 'muted', text: 'For postgraduate trainees (PGY-1 to PGY-5) of the clinical departments of ' + CFG.INSTITUTION + '.' }));
   if (sec === 's4') kids.push(el('p', { class: 'muted', text: 'Screen time includes smartphone, tablet, computer and TV.' }));
   if (s.stem) kids.push(el('div', { class: 'stem' }, [el('b', { text: s.stem }), el('div', { class: 'muted', text: s.note })]));
-  FIELDS.filter((f) => f.sec === sec && shown_(f, T.a, ctx())).forEach((f) => kids.push(field(f)));
+  FIELDS.filter((f) => secOf(f) === sec && shown_(f, T.a, ctx())).forEach((f) => kids.push(field(f)));
   if (sec === 's2' || sec === 's3') {
     const keys = FIELDS.filter((f) => f.sec === sec).map((f) => f.key), done = keys.filter((k) => !blank_(T.a[k])).length;
     kids.push(el('p', { class: 'muted center', text: done + ' of ' + keys.length + ' answered' }));
@@ -183,6 +306,7 @@ function reviewScreen() {
 function msgScreen(title, lines, cls) { return [el('div', { class: 'card msg ' + (cls || '') }, [el('h1', { text: title })].concat(lines.map((l) => el('p', { text: l }))))]; }
 
 function render() {
+  closeDrop(false);
   const tb = document.getElementById('testbar');
   tb.textContent = DEBUG ? 'DEBUG link: test answers, not study data' + (T.cfg.version ? ' | script ' + T.cfg.version : '') + ' | page ' + BUILD_ID : 'TEST copy: practice only, not study data';
   tb.classList.toggle('hidden', !(T.cfg.test || DEBUG));
@@ -226,7 +350,7 @@ function next() {
   T.msg = '';
   if (step === 'review') { send(); return; }
   if (step === 'screen' && String(T.a.elig_month) === '0') { screenOut(); return; }
-  const errs = validate_(clean_(T.a, c), c, step);
+  const errs = stepErrors(step, c);
   T.errors = errs;
   if (Object.keys(errs).length) {
     render();
@@ -262,7 +386,7 @@ async function send() {
     if (r.errors.p_name) { T.cfg.names = true; LS.set(K('cfg'), JSON.stringify(T.cfg)); }
     T.errors = r.errors;
     const first = FIELDS.filter((f) => r.errors[f.key])[0];
-    T.step = Math.max(1, STEPS.indexOf(first ? first.sec : 'consent'));
+    T.step = Math.max(1, STEPS.indexOf(first ? secOf(first) : 'consent'));
   }
   T.msg = (r.error || 'Something went wrong.') + ' Please check the marked answers and send again.';
   T.screen = 'form'; saveDraft(); render(); window.scrollTo(0, 0);
@@ -297,7 +421,7 @@ function testValue(f) {
 function fillTest() {
   const step = STEPS[T.step], c = ctx();
   for (let round = 0; round < 3; round++) {
-    FIELDS.filter((f) => f.sec === step && shown_(f, T.a, c)).forEach((f) => {
+    FIELDS.filter((f) => secOf(f) === step && shown_(f, T.a, c)).forEach((f) => {
       if (f.key === 'elig_month') { T.a.elig_month = 1; return; }
       if (f.type === 'many') { if (!f.items.some(([k]) => String(T.a[k]) === '1')) T.a[pickOf(f.items.filter(([k]) => k !== f.alone))[0]] = 1; return; }
       if (blank_(T.a[f.key])) T.a[f.key] = testValue(f);
@@ -305,7 +429,7 @@ function fillTest() {
   }
   // Any value the shared checks still refuse (for example two linked hour boxes) is set again until it passes.
   for (let i = 0; i < 40; i++) {
-    const errs = validate_(clean_(T.a, c), c, step), bad = Object.keys(errs);
+    const errs = stepErrors(step, c), bad = Object.keys(errs);
     if (!bad.length) break;
     bad.forEach((k) => { const f = fieldOf_(k); if (f && f.type !== 'many') T.a[k] = testValue(f); });
   }

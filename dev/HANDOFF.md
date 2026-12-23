@@ -1,5 +1,12 @@
 # HANDOFF: PG survey repository
 
+## 23 Dec 2026: page build 51634761dad3 (app only; script still 2.7)
+- Section 4 question 5 (q5a, q5b) moved to its own screen 's4b' (app-side; shared sections unchanged): iPhone/Android tabs (chosen from the phone), step lists from Apple and Google support pages (Settings > Screen Time > See All App & Website Activity > Week; Settings > Digital Wellbeing & parental controls > tap chart/Dashboard), and a "Week total / 7" helper under each box.
+- Looping 12-second demo on that screen: a drawn phone (no screenshots or logos) stepping through the four screens with a tap mark and synced captions; still frame when the phone asks for reduced motion.
+- Department and year of residency are drop-down buttons opening a pick list; a tap outside, Escape or the phone Back button closes it without changing anything.
+- Test account in run.js and e2e.js is now pi@example.org.
+- run.js 208/208, e2e 155/155 (one run).
+
 ## 23 Dec 2026: version 2.7 (script), page build 039acd57a888: printable proforma
 - FORM_A (Annexure A of Synopsis_Irfan_ASRB.docx, word for word) and formHtml_ (consent + proforma as HTML) live in the shared slice, so the phone and the Sheet print the same pages. Paper specialty list has 5 boxes; other departments print as "Other (Specify): <department>".
 - Phone: blank proforma at ?proforma=1 (PI app Links button), blank consent at ?form=1, thank-you screen prints the trainee's own consent and filled proforma.

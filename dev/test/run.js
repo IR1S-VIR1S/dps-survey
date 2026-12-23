@@ -19,7 +19,7 @@ const fresh = (code) => { const c = vm.createContext(services()); S.ctx = c; S.r
 let ctx = fresh(CODE);
 const G = (e) => vm.runInContext(e, ctx);
 const J = (e) => JSON.parse(JSON.stringify(G(e)));
-const PI = 'dr.irfan@gmail.com';
+const PI = 'pi@example.org';             // test account only
 const clearProps = () => { for (const k of Object.keys(S.props)) delete S.props[k]; };
 
 ok(!/[^\x00-\x7F]/.test(CODE), 'the published script is plain ASCII');

@@ -17,7 +17,7 @@ const ctx = vm.createContext({ console, Date: FakeDate, SpreadsheetApp: M.Spread
 S.ctx = ctx; S.run = (c) => vm.runInContext(c, ctx);
 vm.runInContext(fs.readFileSync(path.join(ROOT, 'script', 'DPS_Survey.gs'), 'utf8'), ctx);
 const G = (e) => vm.runInContext(e, ctx);
-S.user = 'dr.irfan@gmail.com';
+S.user = 'pi@example.org';               // test account only
 const book = M.SpreadsheetApp.create('Screen Time Survey TEST'); M.SpreadsheetApp._active = book;
 G('setup()');
 const rows = (n) => { const v = book.getSheetByName(n).getDataRange().getValues(); return v.slice(1).filter((r) => r.some((x) => x !== '')).map((r) => Object.fromEntries(v[0].map((k, i) => [k, r[i]]))); };
@@ -54,7 +54,10 @@ let phoneNo = 1000000;
   const h1 = (p) => p.locator('main h1').first().textContent();
   const waitH1 = (p, t, ms) => p.waitForFunction((x) => { const e = document.querySelector('main h1'); return e && e.textContent === x; }, t, { timeout: ms || 10000 });
   const shot = (p, n, full) => p.screenshot({ path: path.join(shots, n + '.png'), fullPage: !!full });
-  const pick = (p, key, v) => p.locator('#f-' + key + ' button[data-v="' + v + '"]').click();
+  const pick = async (p, key, v) => {
+    if (key === 'dept' || key === 'pgy') { await p.locator('#dd-' + key).click(); await p.locator('#ddback .ddopt[data-v="' + v + '"]').click(); return; }
+    await p.locator('#f-' + key + ' button[data-v="' + v + '"]').click();
+  };
   const next = (p) => p.locator('#next').click();
   async function screen(p) { await pick(p, 'elig_month', 1); await next(p); }
   async function consent(p, name, ph) {
@@ -69,7 +72,7 @@ let phoneNo = 1000000;
   }
   async function scale(p, prefix, n, v) { for (let i = 1; i <= n; i++) await pick(p, prefix + i, typeof v === 'function' ? v(i) : v); await next(p); }
   async function s4(p, a, b) {
-    await pick(p, 'q1_total', 2); await pick(p, 'q2_nonacad', 3); await pick(p, 'q3_acad', 2); await pick(p, 'q4_bed', 3);
+    await pick(p, 'q1_total', 2); await pick(p, 'q2_nonacad', 3); await pick(p, 'q3_acad', 2); await pick(p, 'q4_bed', 3); await next(p);
     await p.fill('#i-q5a_dev_acad', a || '1'); await p.fill('#i-q5b_dev_total', b || '5'); await next(p);
   }
   async function s5(p) { await pick(p, 's5_study', 1); for (const k of ['s5_phys', 's5_social', 's5_creative', 's5_other']) await pick(p, k, 2); await next(p); }
@@ -113,7 +116,18 @@ let phoneNo = 1000000;
     ok(await h1(p) === 'Section 1: Demographic information', 'consent leads to section 1');
     await next(p);
     ok(await p.locator('.err').count() === 6, 'section 1: six answers needed');
-    ok(await p.locator('#f-dept button').count() === 18, '17 departments and Other');
+    ok(/Choose/.test(await p.locator('#dd-dept').textContent()) && await p.locator('#dd-pgy').count() === 1, 'department and year are drop-down buttons');
+    await p.locator('#dd-dept').click();
+    ok(await p.locator('#ddback .ddopt').count() === 18, '17 departments and Other in the list');
+    await shot(p, '02b-dept-list');
+    await p.mouse.click(195, 60);
+    ok(await p.locator('#ddback').count() === 0 && /Choose/.test(await p.locator('#dd-dept').textContent()) && await h1(p) === 'Section 1: Demographic information', 'a tap outside the list closes it and leaves the screen unchanged');
+    await p.locator('#dd-pgy').click(); await p.keyboard.press('Escape');
+    ok(await p.locator('#ddback').count() === 0, 'Escape closes the list');
+    await p.locator('#dd-dept').click(); await p.goBack(); await p.waitForTimeout(200);
+    ok(await p.locator('#ddback').count() === 0 && await h1(p) === 'Section 1: Demographic information', 'the phone Back button closes the list and stays on the screen');
+    await pick(p, 'pgy', 3);
+    ok(await p.locator('#dd-pgy').textContent() === 'PGY-3' && await p.locator('#ddback').count() === 0, 'choosing an option shows it and closes the list');
     await p.fill('#i-age', '21'); await next(p);
     ok(/Between 22 and 45/.test(await p.locator('#e-age').textContent()), 'age under 22 refused on the phone');
     await pick(p, 'dept', 99);
@@ -136,13 +150,14 @@ let phoneNo = 1000000;
     await scale(p, 'ts', 7, (i) => (i % 2 ? 3 : 4));
     ok(await h1(p) === 'Section 4: Screen time', 'section 4');
     await pick(p, 'q1_total', 3); await pick(p, 'q2_nonacad', 2); await pick(p, 'q3_acad', 3); await pick(p, 'q4_bed', 2);
+    await shot(p, '05-section4', true);
+    await next(p);
     ok(await p.locator('#i-q5a_dev_acad').getAttribute('inputmode') === 'decimal', 'decimal keypad for device hours');
     await p.fill('#i-q5a_dev_acad', '7'); await p.fill('#i-q5b_dev_total', '6:30'); await next(p);
     ok(/cannot be more than your total/.test(await p.locator('#e-q5a_dev_acad').textContent()), 'academic apps more than the total refused');
     await p.fill('#i-q5a_dev_acad', 'two'); await next(p);
     ok(/Hours as a number/.test(await p.locator('#e-q5a_dev_acad').textContent()), 'words refused for hours');
     await p.fill('#i-q5a_dev_acad', '1.5');
-    await shot(p, '05-section4', true);
     await next(p);
     ok(await h1(p) === 'Section 5: Non-screen academic and recreational time', 'section 5');
     await next(p);
@@ -284,7 +299,7 @@ let phoneNo = 1000000;
       if (steps === 4) await shot(p, '20-debug-filled');
       await p.locator('#next').click();
     }
-    ok(steps === 7 && await h1(p) === 'Check and send' && await p.locator('.rev.bad').count() === 0, 'Fill completes every screen with valid answers (' + steps + ' screens)');
+    ok(steps === 8 && await h1(p) === 'Check and send' && await p.locator('.rev.bad').count() === 0, 'Fill completes every screen with valid answers (' + steps + ' screens)');
     await p.locator('#next').click();
     await waitH1(p, 'Debug answer received');
     ok(/DBG-\d{4} is in the DEBUG tab/.test(await p.locator('main').textContent()), 'debug result names the DBG number');
@@ -394,6 +409,33 @@ let phoneNo = 1000000;
     S.ui.alerts.length = 0; G('menuPhone()'); const l = URL0 + 'pi.html?' + (/pi\.html\?(\S+)/.exec(S.ui.alerts.pop().msg) || [])[1];
     await p.goto(l); await p.waitForSelector('.hero');
     await shot(p, '34-pi-dark', true);
+    await c.close();
+  }
+
+  // ---------------------------------------------------------------- 9d. Section 4 question 5 on its own screen
+  {
+    const { c, p } = await newPhone('phonetime', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' });
+    await p.goto(URL); await p.waitForSelector('#f-elig_month');
+    await screen(p); await consent(p, 'Ali Raza', '03001112233'); await s1(p); await scale(p, 'cl', 14, 3); await scale(p, 'ts', 7, 4);
+    await pick(p, 'q1_total', 2); await pick(p, 'q2_nonacad', 3); await pick(p, 'q3_acad', 2); await pick(p, 'q4_bed', 3);
+    ok(await p.locator('#f-q5a_dev_acad').count() === 0, 'question 5 is not on the first Section 4 screen');
+    await next(p);
+    ok(await h1(p) === 'Section 4: Screen time (continued)', 'question 5 has its own next screen');
+    ok(await p.locator('.ostabs [data-os="iphone"].on').count() === 1 && /See All App & Website Activity/.test(await p.locator('.psteps').textContent()) && /Daily Average/.test(await p.locator('.psteps').textContent()), 'iPhone: iPhone steps shown first');
+    await shot(p, '40-phone-time-iphone', true);
+    await p.locator('.ostabs [data-os="android"]').click();
+    ok(/Digital Wellbeing & parental controls/.test(await p.locator('.psteps').textContent()), 'Android steps one tap away');
+    await shot(p, '41-phone-time-android', true);
+    await next(p);
+    ok(await p.locator('#e-q5a_dev_acad').count() === 1 && await p.locator('#e-q5b_dev_total').count() === 1 && await h1(p) === 'Section 4: Screen time (continued)', 'both boxes required on this screen');
+    await p.locator('#wk-q5b_dev_total').click(); await p.fill('#wki-q5b_dev_total', '35'); await p.locator('#wkgo-q5b_dev_total').click();
+    ok(await p.inputValue('#i-q5b_dev_total') === '5', 'Week total 35 \u00f7 7 fills 5 hours a day');
+    await p.locator('#wk-q5a_dev_acad').click(); await p.fill('#wki-q5a_dev_acad', '10:30'); await p.locator('#wkgo-q5a_dev_acad').click();
+    ok(await p.inputValue('#i-q5a_dev_acad') === '1.5', 'Week total 10:30 \u00f7 7 fills 1.5');
+    await next(p);
+    ok(await h1(p) === 'Section 5: Non-screen academic and recreational time', 'then Section 5');
+    await p.locator('#back').click(); await p.locator('#back').click();
+    ok(await p.locator('#f-q1_total button.on').count() === 1, 'Back returns through both Section 4 screens');
     await c.close();
   }
 

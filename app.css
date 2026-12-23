@@ -74,6 +74,56 @@ p { margin: 0 0 10px; }
 .poster h2 { font-weight: 500; }
 .poster .qr { width: 300px; height: 300px; image-rendering: pixelated; margin: 16px auto; display: block; background: #ffffff; }
 .poster .big { font-size: 22px; font-weight: 700; }
+/* Section 4, question 5 */
+.ostabs { display: flex; gap: 8px; margin: 8px 0; } .ostabs .choice { flex: 1; text-align: center; }
+.psteps { margin: 6px 0 8px; padding-left: 22px; } .psteps li { margin: 6px 0; }
+.linkbtn { background: none; border: 0; padding: 8px 0 0; color: var(--on); font: inherit; font-size: 14px; font-weight: 600; text-align: left; text-decoration: underline; }
+.wkbox { margin-top: 8px; }
+/* looping phone demo (Section 4, question 5) */
+.demo { display: flex; gap: 12px; align-items: center; margin: 10px 0 6px; }
+.dphone { position: relative; flex: none; width: 150px; height: 270px; border-radius: 24px; background: #1b2424; padding: 10px 7px; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+.dnotch { position: absolute; top: 5px; left: 50%; width: 46px; height: 6px; margin-left: -23px; border-radius: 4px; background: #000000; }
+.dscreen { position: relative; width: 100%; height: 100%; border-radius: 17px; overflow: hidden; background: #f2f2f7; color: #111111; }
+.dslide { position: absolute; inset: 0; padding: 12px 8px 8px; opacity: 0; animation: dshow 12s infinite; font-size: 10.5px; line-height: 1.25; }
+.dslide.s1 { animation-delay: 3s; } .dslide.s2 { animation-delay: 6s; } .dslide.s3 { animation-delay: 9s; }
+@keyframes dshow { 0% { opacity: 0; transform: translateX(14px); } 3% { opacity: 1; transform: none; } 23% { opacity: 1; transform: none; } 26% { opacity: 0; transform: translateX(-14px); } 100% { opacity: 0; } }
+.dtop { font-weight: 800; font-size: 13px; margin: 4px 2px 8px; }
+.drows { background: #ffffff; border-radius: 9px; overflow: hidden; }
+.drow { display: flex; justify-content: space-between; align-items: center; gap: 4px; padding: 7px 7px; border-top: 1px solid #e3e3e8; }
+.drow:first-child { border-top: 0; } .drow em { font-style: normal; color: #9a9aa0; }
+.dbig { font-size: 20px; font-weight: 800; margin: 0 2px 6px; }
+.dbars { display: flex; align-items: flex-end; gap: 4px; height: 50px; margin: 4px 2px 6px; }
+.dbars i { flex: 1; background: #0e5e5a; border-radius: 2px 2px 0 0; }
+.dbars .b3 { height: 30%; } .dbars .b4 { height: 45%; } .dbars .b5 { height: 60%; } .dbars .b6 { height: 75%; } .dbars .b7 { height: 90%; }
+.ddays { display: flex; gap: 4px; margin: -4px 2px 8px; } .ddays span { flex: 1; text-align: center; font-size: 8px; color: #6b6b70; }
+.dseg { display: flex; background: #e3e3e8; border-radius: 7px; padding: 2px; margin: 0 2px 8px; } .dseg span { flex: 1; text-align: center; padding: 3px; border-radius: 5px; font-weight: 700; } .dseg span.on { background: #ffffff; }
+.dring { width: 92px; height: 92px; margin: 2px auto 10px; border-radius: 50%; border: 11px solid #0e5e5a; border-right-color: #7fd1c8; display: flex; align-items: center; justify-content: center; text-align: center; font-weight: 800; font-size: 11px; }
+.davg { position: relative; background: #ffffff; border-radius: 9px; padding: 6px 8px; margin: 0 0 8px; border: 2px solid #ad4c0a; } .davg small { display: block; color: #6b6b70; } .davg b { font-size: 15px; }
+.drow.mark-a { background: #e3f1ef; font-weight: 700; }
+.tagb, .taga { position: absolute; top: -7px; right: -5px; width: 18px; height: 18px; border-radius: 50%; color: #ffffff; font-style: normal; font-weight: 800; font-size: 11px; display: flex; align-items: center; justify-content: center; }
+.tagb { background: #ad4c0a; } .taga { position: static; background: #0e5e5a; flex: none; }
+/* the tap: a finger dot over the row marked .tapme, timed with each step */
+.tapme { position: relative; }
+.tapme::after { content: ""; position: absolute; right: 4px; top: 50%; width: 22px; height: 22px; margin-top: -11px; border-radius: 50%; background: rgba(14,94,90,.35); border: 2px solid #0e5e5a; opacity: 0; animation: dtap 3s infinite; }
+@keyframes dtap { 0%, 35% { opacity: 0; transform: scale(1.6); } 50% { opacity: 1; transform: scale(1); } 62% { opacity: 1; transform: scale(.8); } 80%, 100% { opacity: 0; transform: scale(1); } }
+.dcaps { margin: 0; padding-left: 18px; font-size: 14px; } .dcaps li { margin: 4px 0; padding: 3px 4px; border-radius: 6px; color: var(--muted); animation: dcap 12s infinite; }
+.dcaps .c1 { animation-delay: 3s; } .dcaps .c2 { animation-delay: 6s; } .dcaps .c3 { animation-delay: 9s; }
+@keyframes dcap { 0%, 24% { color: var(--ink); background: var(--on-soft); font-weight: 700; } 26%, 100% { color: var(--muted); background: transparent; font-weight: 400; } }
+@media (prefers-reduced-motion: reduce) {
+  .dslide, .dcaps li, .tapme::after { animation: none; }
+  .dslide.s3 { opacity: 1; } .dcaps li { color: var(--ink); }
+}
+@media (max-width: 340px) { .demo { flex-direction: column; } }
+/* drop-down pick list (department, year of residency): a sheet over the page, closed by a tap outside */
+.ddbtn { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 50px; padding: 10px 14px; font: inherit; text-align: left; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); }
+.ddbtn.empty span { color: var(--muted); } .ddbtn::after { content: "\25BE"; color: var(--muted); margin-left: 8px; }
+.ddback { position: fixed; inset: 0; z-index: 30; background: rgba(10,20,19,.5); display: flex; align-items: flex-end; justify-content: center; animation: ddfade .15s ease-out; }
+.ddsheet { width: 100%; max-width: 640px; max-height: 72vh; overflow: auto; background: var(--card); border-radius: 18px 18px 0 0; padding: 8px 0 calc(10px + env(safe-area-inset-bottom)); animation: ddup .18s ease-out; }
+.ddsheet h3 { margin: 8px 16px 6px; font-size: 16px; }
+.ddopt { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 50px; padding: 10px 16px; font: inherit; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); color: var(--ink); }
+.ddopt.on { font-weight: 700; color: var(--on); } .ddopt.on::after { content: "\2713"; }
+@keyframes ddfade { from { opacity: 0; } } @keyframes ddup { from { transform: translateY(30px); } }
+@media (prefers-reduced-motion: reduce) { .ddback, .ddsheet { animation: none; } }
 /* Annexure B */
 .formhead p { margin: 0 0 4px; }
 h3.fh { font-size: 16px; margin: 14px 0 6px; }
