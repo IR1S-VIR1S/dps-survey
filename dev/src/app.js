@@ -428,7 +428,9 @@ function fillTest() {
       if (blank_(T.a[f.key])) T.a[f.key] = testValue(f);
     });
   }
-  // Any value the shared checks still refuse (for example two linked hour boxes) is set again until it passes.
+  // Phone hours: total first, then study apps no more than the total.
+  if (step === 's4b') { T.a.q5b_dev_total = Math.round((2 + Math.random() * 10) * 2) / 2; T.a.q5a_dev_acad = Math.round(Math.random() * T.a.q5b_dev_total * 2) / 2; }
+  // Any value the shared checks still refuse is set again until it passes.
   for (let i = 0; i < 40; i++) {
     const errs = stepErrors(step, c), bad = Object.keys(errs);
     if (!bad.length) break;

@@ -1,5 +1,12 @@
 # HANDOFF: PG survey repository
 
+## 23 Dec 2026: page build e91aaffdd187 (app only): start-up guard
+- PI reported the app stuck on its loading screen for 6 minutes after sharing a link (a survey entry still arrived). Cause not reproduced here; likely a broken or hung download of a script, or an old saved copy during an update.
+- boot.js on both pages: if a script fails while starting, or "Loading..." is still showing after 10 s, it shows "The app did not start" with Reload the app (unregisters the service worker, clears sts- caches, reloads; local storage kept).
+- PI app: the reachability check has a 12 s limit, a request older than a minute no longer blocks Update, and an empty dashboard has a Try again button.
+- Debug Fill now always gives study-app hours no more than the total (the earlier random retry could fail).
+- e2e 161/161 (one run).
+
 ## 23 Dec 2026: page build 51634761dad3 (app only; script still 2.7)
 - Section 4 question 5 (q5a, q5b) moved to its own screen 's4b' (app-side; shared sections unchanged): iPhone/Android tabs (chosen from the phone), step lists from Apple and Google support pages (Settings > Screen Time > See All App & Website Activity > Week; Settings > Digital Wellbeing & parental controls > tap chart/Dashboard), and a "Week total / 7" helper under each box.
 - Looping 12-second demo on that screen: a drawn phone (no screenshots or logos) stepping through the four screens with a tap mark and synced captions; still frame when the phone asks for reduced motion.

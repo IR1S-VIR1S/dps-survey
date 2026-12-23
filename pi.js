@@ -2,7 +2,7 @@
 // The workbook sends counts, flags and links only (never names or mobile numbers). The last copy is kept on the
 // phone so the dashboard opens with no signal; it says when it was last updated.
 'use strict';
-const BUILD_ID = 'ad980cbf7c6e';
+const BUILD_ID = 'e91aaffdd187';
 const LS = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } },
@@ -67,14 +67,17 @@ async function why(e) {
   if (e && e.name === 'AbortError') return 'The workbook took too long to answer. Tap again; the first request of the day can be slow.';
   if (e && /HTTP 404/.test(e.message)) return 'This link points to a web app that does not exist. In the Sheet, use "PI: my phone app link" again and open the new link.';
   try {
-    const r = await fetch(API(), { method: 'GET', redirect: 'follow' });
+    const ac = new AbortController(); setTimeout(() => ac.abort(), 12000);
+    const r = await fetch(API(), { method: 'GET', redirect: 'follow', signal: ac.signal });
     const j = JSON.parse(await r.text());
     if (j && j.ok) return 'The workbook answered (version ' + j.version + ') but this request failed. Tap again.' + (j.version < '2.4' ? ' The Sheet needs version 2.4: wait for the automatic update or use "PI: install update".' : '');
   } catch (e2) { /* falls through */ }
   return 'The workbook web app did not answer. Either the link points to a web app that no longer exists (fix: Sheet menu "PI: set the web app address", then "PI: my phone app link" again), or it is not open to everyone (Apps Script: Deploy > Manage deployments > pencil > Who has access: Anyone > Deploy).';
 }
 async function refresh(quiet) {
-  if (T.busy || !LS.get('stspi-token')) return;
+  if (T.busy && Date.now() - (T.busyAt || 0) < 60000) return;     // a request older than a minute is treated as lost
+  if (!LS.get('stspi-token')) return;
+  T.busyAt = Date.now();
   T.busy = true; T.err = ''; draw();
   try {
     const r = await post({ op: 'pi', token: LS.get('stspi-token') });
@@ -213,7 +216,8 @@ function draw() {
   const when = d ? (d.at.slice(0, 10) === today() ? d.at.slice(11) + ' today' : d.at.slice(8, 10) + '-' + d.at.slice(5, 7) + ' ' + d.at.slice(11)) : '';
   const st = el('div', { class: 'sync ' + (T.err ? 'off' : 'on') }, [el('span', { class: 'dot' }), el('span', { class: 'grow', text: T.busy ? 'Updating...' : T.err ? T.err : d ? 'Updated ' + when : '' })]);
   const tb = d && d.test ? el('div', { class: 'testbar', text: 'TEST copy: practice only' }) : null;
-  const body = !d ? [el('div', { class: 'card empty', text: T.busy ? 'Loading the dashboard...' : (T.err || 'Pull the update button.') })]
+  const body = !d ? [el('div', { class: 'card empty' }, [el('p', { text: T.busy ? 'Loading the dashboard...' : (T.err || 'Tap the update button at the top.') }),
+      T.busy ? null : el('button', { type: 'button', class: 'btn primary', id: 'retryload', onclick: () => refresh() }, 'Try again')])]
     : T.tab === 'links' ? linksScreen(d) : T.tab === 'flags' ? flagsScreen(d) : T.tab === 'settings' ? settingsScreen(d) : homeScreen(d);
   const tabs = [['home', 'Home', 'home'], ['links', 'Links', 'link'], ['flags', 'Flags', 'flag'], ['settings', 'Settings', 'settings']];
   const nav = el('nav', { class: 'bnav' }, tabs.map(([id, lbl, ic]) => el('button', { type: 'button', class: 'bn' + (T.tab === id ? ' on' : ''), 'data-tab': id, onclick: () => go(id) },

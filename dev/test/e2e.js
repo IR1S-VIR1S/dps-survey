@@ -519,6 +519,23 @@ let phoneNo = 1000000;
   const dash = book.getSheetByName('DASHBOARD').getDataRange().getValues().map((r) => r.join(' | ')).join('\n');
   ok(/6 of 157/.test(dash) && /through the pilot link \| 1/.test(dash) && /Screened out \(under 1 month in post\) \| 1/.test(dash), 'dashboard after the phone runs: 6 of 157, 1 pilot, 1 screened out');
 
+  // start-up guard: a script that fails to load shows a Reload button instead of an endless "Loading..."
+  {
+    const c = await browser.newContext(phone);
+    await c.route('**/pi.js', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: 'throw new Error("broken download")' }));
+    const p = await c.newPage();
+    await p.goto(URL0 + 'pi.html'); await p.waitForSelector('#bootfail', { timeout: 5000 });
+    ok(/did not start/.test(await p.locator('#bootfail').textContent()) && await p.locator('#bootreload').count() === 1, 'PI app: a failed start shows Reload at once');
+    await c.unroute('**/pi.js'); await p.locator('#bootreload').click(); await p.waitForSelector('.lock, .hero', { timeout: 15000 });
+    ok(true, 'Reload brings the app back');
+    await c.close();
+    const c2 = await browser.newContext(phone);
+    await c2.route('**/app.js', () => {});            // never answers: a hung download
+    const p2 = await c2.newPage();
+    p2.goto(URL).catch(() => {}); await p2.waitForSelector('#bootfail', { timeout: 20000 });
+    ok(/loading for a long time/.test(await p2.locator('#bootfail').textContent()), 'survey: stuck on Loading for 10 seconds shows Reload');
+    await c2.close();
+  }
   ok(errors.length === 0, 'no page errors: ' + errors.join(' | '));
   await browser.close(); server.close();
   console.log('\nphone tests: ' + pass + '/' + (pass + fail) + (fail ? '  FAILED' : '  all passed'));
