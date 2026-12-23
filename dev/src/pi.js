@@ -63,7 +63,7 @@ async function why(e) {
     const j = JSON.parse(await r.text());
     if (j && j.ok) return 'The workbook answered (version ' + j.version + ') but this request failed. Tap again.' + (j.version < '2.4' ? ' The Sheet needs version 2.4: wait for the automatic update or use "PI: install update".' : '');
   } catch (e2) { /* falls through */ }
-  return 'The workbook web app is not open to everyone. In Apps Script: Deploy > Manage deployments > pencil > Who has access: Anyone > Deploy. Then try again.';
+  return 'The workbook web app did not answer. Either the link points to a web app that no longer exists (fix: Sheet menu "PI: set the web app address", then "PI: my phone app link" again), or it is not open to everyone (Apps Script: Deploy > Manage deployments > pencil > Who has access: Anyone > Deploy).';
 }
 async function refresh(quiet) {
   if (T.busy || !LS.get('stspi-token')) return;

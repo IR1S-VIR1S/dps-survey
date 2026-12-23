@@ -12,7 +12,7 @@
  */
 
 const CFG = {
-  VERSION: '2.4',
+  VERSION: '2.5',
   SCHEMA_VER: 2,
   MENU: 'Screen Time Survey',
   SYSTEM: 'STS',
@@ -256,13 +256,14 @@ const MENU_ITEMS = [
   ['PI: clear debug answers', 'menuClearDebug'],
   ['PI: my phone app link (PI app)', 'menuPhone'],
   ['PI: disconnect all phones', 'menuPhoneOff'],
+  ['PI: set the web app address', 'menuWebApp'],
   ['PI: automatic updates on or off', 'menuAuto']
 ];
-const RELEASE_NOTE = 'Version 2.4: the PI app connects by its link alone, no code: "PI: my phone app link" gives a private link; "PI: disconnect all phones" makes it stop working. Version 2.3: PI phone app (dashboard and link sharing). Connect a phone once with a code from "PI: connect my phone"; the app shows counts, flags and the links, never names or mobile numbers. Version 2.2: debug link for testing (works even when the survey is closed; answers go to a separate DEBUG tab, are never counted or exported, and no name or mobile number is kept; the page shows the worked-out scores after each test). Version 2.1: updates now install themselves every hour (switch in the menu); the Dashboard shows the script version. Version 2.0 replaced the dual-practice survey with the screen time study: 1-month screening question, consent with name and mobile number, Sections 1 to 5 of the revised Annexure A, pilot link, factor sums and means, flags for fast and repeat responses, dashboard by department and PGY, SPSS and Excel export.';
+const RELEASE_NOTE = 'Version 2.5: "PI: set the web app address": paste the Web app URL from Deploy > Manage deployments once, and every link (survey, pilot, debug, PI app) uses it. Fixes links that showed "Page not found". Version 2.4: the PI app connects by its link alone, no code: "PI: my phone app link" gives a private link; "PI: disconnect all phones" makes it stop working. Version 2.3: PI phone app (dashboard and link sharing). Connect a phone once with a code from "PI: connect my phone"; the app shows counts, flags and the links, never names or mobile numbers. Version 2.2: debug link for testing (works even when the survey is closed; answers go to a separate DEBUG tab, are never counted or exported, and no name or mobile number is kept; the page shows the worked-out scores after each test). Version 2.1: updates now install themselves every hour (switch in the menu); the Dashboard shows the script version. Version 2.0 replaced the dual-practice survey with the screen time study: 1-month screening question, consent with name and mobile number, Sections 1 to 5 of the revised Annexure A, pilot link, factor sums and means, flags for fast and repeat responses, dashboard by department and PGY, SPSS and Excel export.';
 function exports_() {
   return { VERSION: CFG.VERSION, RELEASE_NOTE: RELEASE_NOTE, SCHEMA_VER: CFG.SCHEMA_VER, MENU: CFG.MENU, MENU_ITEMS: MENU_ITEMS,
     setup: setup, setupQuiet: setupQuiet, doPost: doPost, doGet: doGet, menuRefresh: menuRefresh, menuLink: menuLink, menuExport: menuExport,
-    menuLive: menuLive, menuNames: menuNames, menuErase: menuErase, menuClearDebug: menuClearDebug, menuPhone: menuPhone, menuPhoneOff: menuPhoneOff, menuAuto: menuAuto, onOpen: onOpen };
+    menuLive: menuLive, menuNames: menuNames, menuErase: menuErase, menuClearDebug: menuClearDebug, menuPhone: menuPhone, menuPhoneOff: menuPhoneOff, menuWebApp: menuWebApp, menuAuto: menuAuto, onOpen: onOpen };
 }
 
 function props_() { return PropertiesService.getScriptProperties(); }
@@ -526,6 +527,19 @@ function menuClearDebug() {
   ui.alert('Cleared', n + ' debug answers removed.', ui.ButtonSet.OK);
 }
 
+function menuWebApp() {
+  if (!piOnly_()) return;
+  var ui = ui_(), now = deploymentId_();
+  var r = ui.prompt('Web app address', 'In Apps Script: Deploy > Manage deployments > click the active deployment > copy the "Web app" URL (it ends in /exec). Paste it here.' +
+    (now ? '\n\nThe links now use a web app ending ...' + now.slice(-6) + '.' : ''), ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  var m = /\/macros\/s\/([A-Za-z0-9_-]{20,})\/exec/.exec(String(r.getResponseText() || '').trim());
+  if (!m) { ui.alert('Not changed', 'That is not a Web app URL. It looks like https://script.google.com/macros/s/.../exec', ui.ButtonSet.OK); return; }
+  props_().setProperty('WEBAPP_ID', m[1]);
+  log_('web app address set', '...' + m[1].slice(-6));
+  ui.alert('Saved', 'All links now use this web app. Next: "' + CFG.MENU + ' > PI: survey, pilot and debug links, QR posters" for the survey links, and "PI: my phone app link" for your app.', ui.ButtonSet.OK);
+}
+
 // ---------------------------------------------------------------- PI phone app
 // The PI's app link carries a long random key (48 hex). Opening it connects the phone; no code to type. The Sheet keeps
 // the key in its private script settings so the menu can show the same link again, and checks phones against its hash.
@@ -628,7 +642,10 @@ function refresh_() {
 function menuRefresh() { if (!piOnly_()) return; var r = refresh_(); ui_().alert('Dashboard updated', r.n + ' of ' + CFG.TARGET + ' responses (' + r.pilot + ' through the pilot link). Screened out: ' + r.out + '. Flags: ' + r.flags + '.', ui_().ButtonSet.OK); }
 
 // ---------------------------------------------------------------- links and posters
+// The address the PI pasted (from Deploy > Manage deployments) wins: Google's own guess can name an old deployment.
 function deploymentId_() {
+  var saved = props_().getProperty('WEBAPP_ID');
+  if (/^[A-Za-z0-9_-]{20,}$/.test(saved || '')) return saved;
   var url = ScriptApp.getService().getUrl() || '';
   var m = /\/macros\/s\/([A-Za-z0-9_-]{20,})\/(exec|dev)/.exec(url);
   return m && m[2] === 'exec' ? m[1] : '';

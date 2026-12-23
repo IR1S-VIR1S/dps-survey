@@ -188,6 +188,11 @@ S.props.SCHEMA_VER = '1'; eq(call({ op: 'hello' }).code, 'setup', 'a workbook no
   S.webAppUrl = 'https://script.google.com/macros/s/AKfycbTEST_deployment_id_123456/exec';
   eq(call({ op: 'pi', token: 'f'.repeat(48) }).code, 'auth', 'the dashboard refuses an unknown key');
   eq(call({ op: 'pair', code: 'ABCD2345' }).code, 'bad', 'no code step any more');
+  // a pasted web app address wins over Google's guess
+  S.ui.answers = [{ text: 'not a link' }]; S.ui.alerts.length = 0; G('menuWebApp()'); ok(/Not changed/.test(S.ui.alerts.pop().title), 'a wrong web app address is refused');
+  S.ui.answers = [{ text: ' https://script.google.com/macros/s/AKfycbPASTED_deployment_id_9999/exec ' }]; G('menuWebApp()'); S.ui.alerts.pop();
+  G('menuLink()'); ok(S.ui.alerts.pop().msg.includes('?d=AKfycbPASTED_deployment_id_9999&debug=1'), 'links use the pasted web app address');
+  delete S.props.WEBAPP_ID;
   S.ui.alerts.length = 0; G('menuPhone()');
   const msg = S.ui.alerts.pop().msg, key = (/pi\.html\?d=AKfycbTEST_deployment_id_123456&k=([0-9a-f]{48})/.exec(msg) || [])[1];
   ok(!!key, 'menu gives the private app link with its key');

@@ -368,7 +368,7 @@ let phoneNo = 1000000;
     const l3 = linkOf();
     ph2.c.offline_ = true;
     await ph2.p.goto(l3);
-    await ph2.p.waitForFunction(() => /Who has access: Anyone/.test(document.body.textContent), null, { timeout: 15000 });
+    await ph2.p.waitForFunction(() => /set the web app address/.test(document.body.textContent) && /Who has access: Anyone/.test(document.body.textContent), null, { timeout: 15000 });
     ok(true, 'unreachable web app: the app names the Anyone setting');
     ph2.c.offline_ = false;
     await ph2.p.locator('#sync').click(); await ph2.p.waitForSelector('.hero');
