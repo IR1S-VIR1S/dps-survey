@@ -2,7 +2,7 @@
 // The workbook sends counts, flags and links only (never names or mobile numbers). The last copy is kept on the
 // phone so the dashboard opens with no signal; it says when it was last updated.
 'use strict';
-const BUILD_ID = 'f873522696d2';
+const BUILD_ID = 'bb3376db1def';
 const LS = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } },
@@ -182,19 +182,36 @@ function formsBlock(d) {
     el('span', { class: 'muted small', text: 'Consent form and proforma together, as filled in by each trainee' })])]);
   const list = T.forms;
   if (!list) { box.append(el('p', { class: 'muted small', text: 'Loading the list...' })); if (!T.formsBusy) loadForms(); return box; }
-  if (!list.length) { box.append(el('p', { class: 'muted small', text: 'No responses yet.' })); return box; }
-  box.append(el('button', { type: 'button', class: 'btn primary block', id: 'printall', onclick: () => printForms('all', list.length) }, [icon('print'), el('span', { text: ' Print all ' + list.length + ' (' + (list.length * 5) + ' pages approx.)' })]));
-  const rows = list.slice().reverse().map(([id, date, pilot]) => el('div', { class: 'frow' }, [
-    el('div', { class: 'main' }, [el('div', { text: id }), el('span', { class: 'sub', text: date + (pilot ? ' | pilot' : '') })]),
-    el('button', { type: 'button', class: 'btn small', 'data-id': id, onclick: () => printForms([id], 1) }, [icon('print'), el('span', { text: ' Print' })])]));
-  box.append(el('div', { class: 'flist' }, rows));
+  if (!list.length) { box.append(el('p', { class: 'muted small', text: 'No responses yet. Answers from the debug survey are never listed here.' })); return box; }
+  const pil = list.filter((x) => x[2]).length, f = T.ff || 'all';
+  const tab = (id, label, n) => el('button', { type: 'button', class: 'ftab' + (f === id ? ' on' : ''), 'data-f': id, onclick: () => { T.ff = id; drawForms(); } }, label + ' (' + n + ')');
+  box.append(el('div', { class: 'ftabs' }, [tab('all', 'All', list.length), tab('pilot', 'Pilot', pil), tab('main', 'Main', list.length - pil)]));
+  const q = el('input', { type: 'search', class: 'fsearch', id: 'fsearch', placeholder: 'Search name or STS number', value: T.fq || '', autocomplete: 'off' });
+  q.addEventListener('input', () => { T.fq = q.value; drawRows(); });
+  box.append(q);
+  const shown = () => list.filter((x) => (f === 'all' || (f === 'pilot') === !!x[2]) && (!T.fq || (x[0] + ' ' + (x[3] || '')).toLowerCase().includes(T.fq.trim().toLowerCase().replace(/^(\d+)$/, (m) => m.padStart(4, '0')))));
+  const ids = shown().map((x) => x[0]);
+  box.append(el('button', { type: 'button', class: 'btn primary block', id: 'printall', onclick: () => { const s = shown().map((x) => x[0]); printForms(s.length === list.length ? 'all' : s, s.length); } },
+    [icon('print'), el('span', { text: ' Print ' + (f === 'all' && !T.fq ? 'all ' : 'these ') + ids.length + ' (' + (ids.length * 5) + ' pages approx.)' })]));
+  const rowsBox = el('div', { class: 'flist', id: 'flist' });
+  const drawRows = () => {
+    const sel = shown();
+    rowsBox.replaceChildren(...(sel.length ? sel.slice().reverse().map(([id, date, pilot, name]) => el('div', { class: 'frow' }, [
+      el('div', { class: 'main' }, [el('div', {}, [id, pilot ? el('span', { class: 'chip pend', text: 'pilot' }) : null]), el('span', { class: 'sub', text: (name ? name + ' | ' : '') + date })]),
+      el('button', { type: 'button', class: 'btn small', 'data-id': id, onclick: () => printForms([id], 1) }, [icon('print'), el('span', { text: ' Print' })])]))
+      : [el('p', { class: 'muted small', text: 'None.' })]));
+    const pa = document.querySelector('#printall span'); if (pa) pa.textContent = ' Print ' + (f === 'all' && !T.fq ? 'all ' : 'these ') + sel.length + ' (' + (sel.length * 5) + ' pages approx.)';
+  };
+  drawRows();
+  box.append(rowsBox);
   return box;
 }
+function drawForms() { const old = document.getElementById('forms'); if (old && T.data) old.replaceWith(formsBlock(T.data)); }
 async function loadForms() {
   T.formsBusy = true;
   try { const r = await post({ op: 'forms', token: LS.get('stspi-token') }, 30000); T.forms = r && r.ok ? r.list : []; if (r && !r.ok) toast(r.error || 'Could not load the list'); }
   catch (e) { T.forms = null; toast('No signal: could not load the forms list'); }
-  T.formsBusy = false; if (T.tab === 'links') draw();
+  T.formsBusy = false; if (T.tab === 'links') drawForms();
 }
 // Printing: on iPhone and iPad (where a Home Screen app cannot print a page) the Sheet sends a PDF, and a second tap
 // opens the share sheet, which has Print, Save to Files and WhatsApp. Elsewhere the page prints straight away.
@@ -259,7 +276,7 @@ function confirmOff() {
   m.hidden = false;
 }
 
-function go(t) { T.tab = t; draw(); window.scrollTo(0, 0); }
+function go(t) { if (t === 'links') T.forms = null; T.tab = t; draw(); window.scrollTo(0, 0); }
 function draw() {
   const root = document.getElementById('root');
   if (!LS.get('stspi-token')) { root.replaceChildren(connectScreen()); return; }

@@ -1,7 +1,7 @@
 // Offline copy of the survey page. Answers never pass through this file: requests to the workbook go straight
 // to the network and are never cached. Only this survey's own old caches (sts-... and the old dps-...) are cleared, never another
 // app's on the same site.
-const CACHE = 'sts-f873522696d2';
+const CACHE = 'sts-bb3376db1def';
 const FILES = ["./","boot.js","index.html","app.js","app.css","logic.js","qrcode.js","manifest.webmanifest","icon-192.png","icon-512.png","icon-maskable-512.png","apple-touch-icon.png","pi.html","pi.js","pi.css","pi.webmanifest","pi-icon-192.png","pi-icon-512.png","pi-apple-touch-icon.png"];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));

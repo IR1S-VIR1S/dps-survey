@@ -12,7 +12,7 @@
  */
 
 const CFG = {
-  VERSION: '2.8',
+  VERSION: '2.9',
   SCHEMA_VER: 2,
   MENU: 'Screen Time Survey',
   SYSTEM: 'STS',
@@ -378,7 +378,7 @@ const MENU_ITEMS = [
   ['PI: set the web app address', 'menuWebApp'],
   ['PI: automatic updates on or off', 'menuAuto']
 ];
-const RELEASE_NOTE = 'Version 2.8: the PI app prints filled forms: each trainee\u2019s consent form and proforma together, one at a time or all at once. Version 2.7: printable proforma (Annexure A of the ASRB synopsis, word for word): blank for hard copies, a filled copy for each trainee after sending, and "PI: printable forms for the board (PDF)" makes consent plus proforma for every response in Drive. Version 2.6: the consent screen is Annexure B of the ASRB synopsis word for word, and can be printed (filled in, or blank for hard copies). Version 2.5: "PI: set the web app address": paste the Web app URL from Deploy > Manage deployments once, and every link (survey, pilot, debug, PI app) uses it. Fixes links that showed "Page not found". Version 2.4: the PI app connects by its link alone, no code: "PI: my phone app link" gives a private link; "PI: disconnect all phones" makes it stop working. Version 2.3: PI phone app (dashboard and link sharing). Connect a phone once with a code from "PI: connect my phone"; the app shows counts, flags and the links, never names or mobile numbers. Version 2.2: debug link for testing (works even when the survey is closed; answers go to a separate DEBUG tab, are never counted or exported, and no name or mobile number is kept; the page shows the worked-out scores after each test). Version 2.1: updates now install themselves every hour (switch in the menu); the Dashboard shows the script version. Version 2.0 replaced the dual-practice survey with the screen time study: 1-month screening question, consent with name and mobile number, Sections 1 to 5 of the revised Annexure A, pilot link, factor sums and means, flags for fast and repeat responses, dashboard by department and PGY, SPSS and Excel export.';
+const RELEASE_NOTE = 'Version 2.9: the PI app forms list shows names and can be filtered by pilot or main link, or searched. Version 2.8: the PI app prints filled forms: each trainee\u2019s consent form and proforma together, one at a time or all at once. Version 2.7: printable proforma (Annexure A of the ASRB synopsis, word for word): blank for hard copies, a filled copy for each trainee after sending, and "PI: printable forms for the board (PDF)" makes consent plus proforma for every response in Drive. Version 2.6: the consent screen is Annexure B of the ASRB synopsis word for word, and can be printed (filled in, or blank for hard copies). Version 2.5: "PI: set the web app address": paste the Web app URL from Deploy > Manage deployments once, and every link (survey, pilot, debug, PI app) uses it. Fixes links that showed "Page not found". Version 2.4: the PI app connects by its link alone, no code: "PI: my phone app link" gives a private link; "PI: disconnect all phones" makes it stop working. Version 2.3: PI phone app (dashboard and link sharing). Connect a phone once with a code from "PI: connect my phone"; the app shows counts, flags and the links, never names or mobile numbers. Version 2.2: debug link for testing (works even when the survey is closed; answers go to a separate DEBUG tab, are never counted or exported, and no name or mobile number is kept; the page shows the worked-out scores after each test). Version 2.1: updates now install themselves every hour (switch in the menu); the Dashboard shows the script version. Version 2.0 replaced the dual-practice survey with the screen time study: 1-month screening question, consent with name and mobile number, Sections 1 to 5 of the revised Annexure A, pilot link, factor sums and means, flags for fast and repeat responses, dashboard by department and PGY, SPSS and Excel export.';
 function exports_() {
   return { VERSION: CFG.VERSION, RELEASE_NOTE: RELEASE_NOTE, SCHEMA_VER: CFG.SCHEMA_VER, MENU: CFG.MENU, MENU_ITEMS: MENU_ITEMS,
     setup: setup, setupQuiet: setupQuiet, doPost: doPost, doGet: doGet, menuRefresh: menuRefresh, menuLink: menuLink, menuExport: menuExport,
@@ -1007,7 +1007,7 @@ function buildForms_() {
 function piForms_(req) {
   if (!phoneOk_(req.token)) return { ok: false, code: 'auth', error: 'This link no longer works. In the Sheet use "' + CFG.MENU + ' > PI: my phone app link" and open the new link.' };
   var all = buildForms_();
-  if (!req.ids) return { ok: true, list: all.map(function (x) { return [String(x.a.response_id), x.o.date, String(x.a.pilot) === '1' ? 1 : 0]; }) };
+  if (!req.ids) return { ok: true, list: all.map(function (x) { return [String(x.a.response_id), x.o.date, String(x.a.pilot) === '1' ? 1 : 0, String(x.a.p_name || '')]; }) };
   var pick;
   if (req.ids === 'blank') pick = [{ a: {}, o: {} }];
   else {

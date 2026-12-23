@@ -2,7 +2,7 @@
 // DPS_Survey.gs, so this page and the workbook can never disagree. A link with &pilot=1 marks answers as pilot; &debug=1 sends test answers to the DEBUG tab only. Answers stay on this phone only until they are
 // sent; nothing is kept after a successful send except a mark that this phone has answered.
 'use strict';
-const BUILD_ID = 'f873522696d2';
+const BUILD_ID = 'bb3376db1def';
 
 // ---------------------------------------------------------------- storage (every key starts with sts-; dps- keys of the old survey are ignored)
 const LS = {

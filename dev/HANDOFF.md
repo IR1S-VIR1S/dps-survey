@@ -1,5 +1,9 @@
 # HANDOFF: PG survey repository
 
+## 23 Dec 2026: version 2.9 (script), page build bb3376db1def
+- PI could not find the pilot responses in the forms list. List now reloads every time Links opens (it was kept from the first visit), shows the trainee name and a pilot label, has All / Pilot / Main tabs with counts and a search box; Print all becomes "Print these" for the current filter. op forms list adds the name.
+- run.js 214/214, e2e 169/169.
+
 ## 23 Dec 2026: version 2.8 (script), page build f873522696d2: filled forms in the PI app
 - Links tab: "Filled forms" lists every response (number, date, pilot) with Print, plus Print all; "Blank forms for hard copies" prints empty consent + proforma. Each print is the trainee's consent (name, ticks, date) followed by the filled proforma, from formHtml_ via op forms (PI key required; pages are fetched only when printing and cleared after).
 - PI reported that the earlier print buttons did nothing: iPhone Home Screen apps cannot print a page. On iPhone/iPad the Sheet now returns a PDF (Utilities HTML-to-PDF, base64) and a second tap opens the share sheet (Print, Save to Files, WhatsApp). Other phones and computers print the page.
