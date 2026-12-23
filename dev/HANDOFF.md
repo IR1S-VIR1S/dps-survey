@@ -1,5 +1,7 @@
 # HANDOFF: PG survey repository
 
+## 23 Dec 2026: page build a7eb104697ec: PI app says why a connect failed (no internet, slow, web app not open to Anyone, Sheet below 2.3); script unchanged.
+
 ## 23 Dec 2026: version 2.3 (script), PI phone app; page build d2d9cbfae40f
 - New PI app at pi.html on the same site (own manifest, installable; same service worker). Look and colours follow TBDM Field: teal bar with update icon, status strip, number box, colour-meaning tiles, banded headings, bottom bar (Home, Links, Flags, Settings), night mode.
 - Connect once: Sheet menu "PI: connect my phone" shows the app link and an 8-character code (15 minutes, one use, 5 wrong tries cancel it; only its hash is kept). The phone gets a random key; the Sheet keeps only its hash (PHONE_* properties). "PI: disconnect all phones" cuts every phone off.

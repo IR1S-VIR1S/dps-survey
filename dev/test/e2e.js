@@ -369,6 +369,15 @@ let phoneNo = 1000000;
     S.ui.alerts.length = 0; G('menuPhoneOff()');
     await ph2.p.locator('#sync').click(); await ph2.p.waitForSelector('#code');
     ok(/not connected/.test(await ph2.p.locator('#cmsg').textContent()), 'disconnected in the Sheet: the app returns to Connect with a message');
+    // connect fails: the app says why (web app not open to Anyone, workbook too old)
+    G('menuPhone()'); const c4 = (/\n\s+([A-Z0-9]{4}) ([A-Z0-9]{4})\n/.exec(S.ui.alerts.pop().msg) || []).slice(1).join('');
+    ph2.c.offline_ = true;
+    await ph2.p.fill('#code', c4); await ph2.p.locator('#connect').click();
+    await ph2.p.waitForFunction(() => /Who has access: Anyone/.test(document.getElementById('cmsg').textContent), null, { timeout: 15000 });
+    ok(true, 'unreachable web app: the app names the Anyone setting');
+    ph2.c.offline_ = false;
+    await ph2.p.locator('#connect').click(); await ph2.p.waitForSelector('.hero');
+    ok(true, 'after fixing, the same code connects');
     await ph2.c.close();
   }
   {

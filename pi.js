@@ -2,7 +2,7 @@
 // The workbook sends counts, flags and links only (never names or mobile numbers). The last copy is kept on the
 // phone so the dashboard opens with no signal; it says when it was last updated.
 'use strict';
-const BUILD_ID = 'd2d9cbfae40f';
+const BUILD_ID = 'a7eb104697ec';
 const LS = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } },
@@ -42,12 +42,25 @@ function icon(k) { const s = el('span', { class: 'ico', 'aria-hidden': 'true' })
 function toast(t) { const o = document.querySelector('.toast'); if (o) o.remove(); const e = el('div', { class: 'toast', role: 'status', text: t }); document.body.append(e); setTimeout(() => e.remove(), 2400); }
 
 async function post(body, ms) {
-  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms || 25000);
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms || 40000);
   try {
     const r = await fetch(API(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: ac.signal, redirect: 'follow' });
     if (!r.ok) throw new Error('HTTP ' + r.status);
-    return await r.json();
+    const txt = await r.text();
+    try { return JSON.parse(txt); } catch (e) { const x = new Error('not json'); x.kind = 'page'; throw x; }
   } finally { clearTimeout(t); }
+}
+// Says why a request failed, in words: no internet, too slow, or the workbook's web app is not open to "Anyone".
+async function why(e) {
+  if (navigator.onLine === false) return 'No internet on this phone. Try again when online.';
+  if (e && e.name === 'AbortError') return 'The workbook took too long to answer. Tap again; the first request of the day can be slow.';
+  if (e && /HTTP 404/.test(e.message)) return 'This link points to a web app that does not exist. In the Sheet, use "PI: connect my phone" again and open the new link.';
+  try {
+    const r = await fetch(API(), { method: 'GET', redirect: 'follow' });
+    const j = JSON.parse(await r.text());
+    if (j && j.ok) return 'The workbook answered (version ' + j.version + ') but this request failed. Tap again.' + (j.version < '2.3' ? ' The Sheet needs version 2.3: wait for the automatic update or use "PI: install update".' : '');
+  } catch (e2) { /* falls through */ }
+  return 'The workbook web app is not open to everyone. In Apps Script: Deploy > Manage deployments > pencil > Who has access: Anyone > Deploy. Then try again.';
 }
 async function refresh(quiet) {
   if (T.busy || !LS.get('stspi-token')) return;
@@ -58,7 +71,7 @@ async function refresh(quiet) {
     else if (r && r.code === 'auth') { LS.del('stspi-token'); LS.del('stspi-data'); T.data = null; T.err = r.error; }
     else if (r && r.code === 'setup') T.err = 'The workbook is being updated. Try again in a minute.';
     else T.err = (r && r.error) || 'Could not update.';
-  } catch (e) { T.online = false; T.err = 'No signal: showing the copy saved on this phone.'; }
+  } catch (e) { T.online = false; T.err = 'No signal or workbook not reachable: showing the copy saved on this phone.'; }
   T.busy = false; draw();
 }
 
@@ -74,7 +87,7 @@ function connectScreen() {
       const r = await post({ op: 'pair', code });
       if (r && r.ok) { LS.set('stspi-token', r.token); T.err = ''; draw(); refresh(true); return; }
       msg.textContent = (r && r.error) || 'Could not connect.';
-    } catch (e) { msg.textContent = 'No signal. Try again when online.'; }
+    } catch (e) { msg.textContent = 'Checking...'; msg.textContent = await why(e); }
     btn.disabled = false;
   };
   const btn = el('button', { type: 'button', class: 'btn primary block', id: 'connect', onclick: go }, 'Connect');
